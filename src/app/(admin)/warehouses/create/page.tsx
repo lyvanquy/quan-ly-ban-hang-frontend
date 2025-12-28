@@ -9,7 +9,8 @@ import { useCreateWarehouse, useUsers } from "@/hooks/api";
 import { warehouseSchema, type WarehouseFormData } from "@/lib/validations/warehouse.schema";
 import { useDebounce } from "@/hooks";
 import { User } from "@/types";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, X, Save } from "lucide-react";
+import Button from "@/components/ui/button/Button";
 
 export default function CreateWarehousePage() {
   const router = useRouter();
@@ -49,9 +50,7 @@ export default function CreateWarehousePage() {
     try {
       await createWarehouse.mutateAsync(data);
       router.push("/warehouses");
-    } catch (error) {
-      console.error("Tạo kho thất bại:", error);
-    }
+    } catch (error) {}
   };
 
   return (
@@ -66,13 +65,14 @@ export default function CreateWarehousePage() {
             Thêm kho mới vào hệ thống
           </p>
         </div>
-        <Link
-          href="/warehouses"
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+        <Button
+          onClick={() => router.back()}
+          variant="outline"
+          size="ssm"
         >
           <ArrowLeft className="h-5 w-5" />
           Quay lại
-        </Link>
+        </Button>
       </div>
 
       {/* Form */}
@@ -233,9 +233,7 @@ export default function CreateWarehousePage() {
                       }}
                       className="text-blue-600 hover:text-blue-800 dark:text-blue-400"
                     >
-                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
+                      <X className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
@@ -361,16 +359,17 @@ export default function CreateWarehousePage() {
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3">
-          <Link
-            href="/warehouses"
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          <Button
+            onClick={() => router.back()}
+            variant="outline"
+            size="smm"
           >
             Hủy
-          </Link>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+            size="smm"
           >
             {isSubmitting ? (
               <>
@@ -379,23 +378,11 @@ export default function CreateWarehousePage() {
               </>
             ) : (
               <>
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+                <Save className="h-5 w-5" />
                 Tạo kho
               </>
             )}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

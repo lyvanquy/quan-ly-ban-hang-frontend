@@ -22,7 +22,7 @@ export const DropdownItem: React.FC<DropdownItemProps> = ({
   disabled = false,
   children,
 }) => {
-  const combinedClasses = `${baseClassName} ${className}`.trim();
+  const combinedClasses = `${baseClassName} ${className} ${disabled ? 'cursor-not-allowed opacity-50' : ''}`.trim();
 
   const handleClick = (event: React.MouseEvent) => {
     if (disabled) {

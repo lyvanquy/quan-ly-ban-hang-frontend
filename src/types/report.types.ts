@@ -286,16 +286,6 @@ export const GROUP_BY_LABELS: Record<ReportGroupBy, string> = {
 //----------------------------------------------
 
 /**
- * Format currency in VND
- */
-export function formatCurrencyVND(amount: number): string {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-  }).format(amount);
-}
-
-/**
  * Format number with commas
  */
 export function formatNumber(num: number): string {

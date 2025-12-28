@@ -42,7 +42,7 @@ export default function CreateProductPage() {
   } = useForm({
     resolver: zodResolver(productSchema),
     defaultValues: {
-      productType: "raw_material",
+      productType: "packaging",
       status: "active",
       taxRate: 0,
       minStockLevel: 0,
@@ -76,10 +76,8 @@ export default function CreateProductPage() {
       }
 
       // Bước 4: Redirect to detail page
-      router.push(`/material/${productId}`);
-    } catch (error) {
-      console.error("Tạo sản phẩm thất bại:", error);
-    } finally {
+      router.push(`/packaging/${productId}`);
+    } catch (error) {} finally {
       setSavingMedia(false);
     }
   };
@@ -90,10 +88,10 @@ export default function CreateProductPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Thêm nguyên liệu mới
+            Thêm Bao Bì Mới
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Nhập thông tin nguyên liệu để quản lý tồn kho
+            Nhập thông tin bao bì để quản lý tồn kho
           </p>
         </div>
 
@@ -129,12 +127,12 @@ export default function CreateProductPage() {
             {/* Product Name */}
             <div>
               <Label htmlFor="productName">
-                Tên sản phẩm <span className="text-red-500">*</span>
+                Tên bao bì <span className="text-red-500">*</span>
               </Label>
               <Input
                 id="productName"
                 type="text"
-                placeholder="Nhập tên sản phẩm"
+                placeholder="Nhập tên bao bì"
                 {...register("productName")}
                 error={errors.productName?.message}
               />
@@ -419,7 +417,7 @@ export default function CreateProductPage() {
               <textarea
                 id="description"
                 rows={3}
-                placeholder="Nhập mô tả sản phẩm..."
+                placeholder="Nhập mô tả bao bì..."
                 {...register("description")}
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
               />

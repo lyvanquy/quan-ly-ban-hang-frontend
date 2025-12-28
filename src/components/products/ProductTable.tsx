@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   useReactTable,
@@ -17,9 +17,13 @@ import {
 } from "@tanstack/react-table";
 import { Product, ProductType } from "@/types";
 import Badge from "@/components/ui/badge/Badge";
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
 import { formatCurrency } from "@/lib/utils";
-import { ChevronUp, ChevronDown, ChevronsUpDown, Eye, Edit, Delete, DeleteIcon, Trash2, AlertCircle } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronsUpDown, Eye, Edit, Delete, DeleteIcon, Trash2, AlertCircle, MoreVertical, Printer, CheckCircle, XCircle, Edit2 } from "lucide-react";
 import { getImagePath } from "@/lib/utils";
+import { useToggleProductStatus } from "@/hooks/api";
+import toast from "react-hot-toast";
 
 // Import BadgeColor type from Badge component
 type BadgeColor = 
@@ -45,26 +49,33 @@ interface ProductTableProps {
   name?: string;
   urlProduct?: string;
   priceName?: string;
+  priceKey?: keyof Product;
   isLoading?: boolean;
   onDelete?: (product: Product) => void;
   onSelectionChange?: (selectedIds: number[]) => void;
   enableSelection?: boolean;
+  onStatusChange?: (productId: number, status: string) => void;
 }
 
 export function ProductTable({
   data,
   name,
   priceName,
+  priceKey,
   urlProduct,
   isLoading = false,
   onDelete,
   onSelectionChange,
   enableSelection = true,
+  onStatusChange,
 }: ProductTableProps) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  
+  const toggleStatus = useToggleProductStatus();
 
   // Notify parent of selection changes
   React.useEffect(() => {
@@ -96,6 +107,28 @@ export function ProductTable({
       goods: "purple",
     };
     return colors[type];
+  };
+
+  const getPackagingTypeLabel = (type?: string) => {
+    const labels: Record<string, string> = {
+      bottle: "Chai/Lọ",
+      box: "Hộp/Thùng",
+      bag: "Túi",
+      label: "Tem/Nhãn",
+      other: "Khác",
+    };
+    return labels[type || "other"] || "Khác";
+  };
+
+  const getPackagingTypeBadgeColor = (type?: string): BadgeColor => {
+    const colors: Record<string, BadgeColor> = {
+      bottle: "blue",
+      box: "orange",
+      bag: "gray",
+      label: "yellow",
+      other: "light",
+    };
+    return colors[type || "other"] || "light";
   };
 
   const getStatusBadgeColor = (status: string): BadgeColor => {
@@ -133,6 +166,58 @@ export function ProductTable({
     if (quantity === 0) return "Hết hàng";
     if (minStockLevel && quantity <= minStockLevel) return "Tồn kho thấp";
     return "Bình thường";
+  };
+
+  // Handler functions
+  const handlePrintBarcode = (product: Product) => {
+    if (!product.barcode) {
+      toast.error("Sản phẩm không có mã vạch!");
+      return;
+    }
+
+    const printWindow = window.open('', '', 'width=400,height=300');
+    if (printWindow) {
+      printWindow.document.write(`
+        <html>
+          <head>
+            <title>In mã vạch - ${product.productName}</title>
+            <style>
+              body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+              h3 { margin: 10px 0; }
+              svg { max-width: 300px; }
+            </style>
+          </head>
+          <body>
+            <h3>${product.productName}</h3>
+            <p>SKU: ${product.sku}</p>
+            <p>Mã vạch: ${product.barcode || 'N/A'}</p>
+            <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"><\/script>
+            <svg id="barcode"><\/svg>
+            <script>
+              if('${product.barcode}') {
+                JsBarcode("#barcode", '${product.barcode}', { format: "CODE128" });
+              }
+              window.print();
+            <\/script>
+          </body>
+        </html>
+      `);
+      printWindow.document.close();
+    }
+    setOpenDropdownId(null);
+  };
+
+  const handleToggleStatus = (product: Product) => {
+    const newStatus = product.status === "active" ? "inactive" : "active";
+    toggleStatus.mutate(product.id, {
+      onSuccess: () => {
+        onStatusChange?.(product.id, newStatus);
+        setOpenDropdownId(null);
+      },
+      onError: (error: any) => {
+        toast.error(error?.message || "Lỗi khi cập nhật trạng thái");
+      },
+    });
   };
 
   // Define columns
@@ -245,16 +330,27 @@ export function ProductTable({
         size: 250,
       }),
 
-      // Type column
-    //   columnHelper.accessor("productType", {
-    //     header: "Loại",
-    //     cell: (info) => (
-    //       <Badge color={getTypeBadgeColor(info.getValue())}>
-    //         {getTypeLabel(info.getValue())}
-    //       </Badge>
-    //     ),
-    //     size: 130,
-    //   }),
+      // Packaging Type column (only for packaging products)
+      ...(data.length > 0 && data.some(p => p.productType === "packaging")
+        ? [
+            columnHelper.accessor("packagingType", {
+              id: "packagingType",
+              header: "Loại bao bì",
+              cell: (info) => {
+                // Only show for packaging products
+                if (info.row.original.productType !== "packaging") {
+                  return <span className="text-gray-400">—</span>;
+                }
+                return (
+                  <Badge color={getPackagingTypeBadgeColor(info.getValue())}>
+                    {getPackagingTypeLabel(info.getValue())}
+                  </Badge>
+                );
+              },
+              size: 130,
+            }),
+          ]
+        : []),
 
       // Category column
       columnHelper.accessor("category.categoryName", {
@@ -280,13 +376,13 @@ export function ProductTable({
       }),
 
       // Price column
-      columnHelper.accessor("sellingPriceRetail", {
+      columnHelper.accessor(priceKey!, {
         header: priceName || 'Giá bán',
         cell: (info) => {
           const price = info.getValue();
           return price ? (
             <span className="font-semibold text-green-600 dark:text-green-400">
-              {formatCurrency(price)}
+              {formatCurrency(price as number)}
             </span>
           ) : (
             <span className="text-gray-400">—</span>
@@ -347,7 +443,8 @@ export function ProductTable({
         id: "actions",
         header: "Thao tác",
         cell: ({ row }) => (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            {/* Quick View Link */}
             <Link
               href={`/${urlProduct}/${row.original.id}`}
               className="text-blue-600 hover:text-blue-700 dark:text-blue-400"
@@ -355,26 +452,93 @@ export function ProductTable({
             >
               <Eye className="h-4 w-4" />
             </Link>
-            <Link
-              href={`/${urlProduct}/${row.original.id}/edit`}
-              className="text-yellow-600 hover:text-yellow-700 dark:text-yellow-400"
-              title="Chỉnh sửa"
-            >
-              <Edit className="h-4 w-4" />
-            </Link>
-            <button
-              onClick={() => onDelete?.(row.original)}
-              className="text-red-600 hover:text-red-700 dark:text-red-400"
-              title="Xóa"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+
+            {/* Dropdown Menu */}
+            <div className="relative">
+              <button
+                onClick={() =>
+                  setOpenDropdownId(
+                    openDropdownId === row.original.id ? null : row.original.id
+                  )
+                }
+                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                title="Thêm thao tác"
+              >
+                <MoreVertical className="h-4 w-4" />
+              </button>
+
+              <Dropdown
+                isOpen={openDropdownId === row.original.id}
+                onClose={() => setOpenDropdownId(null)}
+                className="w-48"
+              >
+                {/* Edit */}
+                <DropdownItem
+                  tag="a"
+                  href={`/${urlProduct}/${row.original.id}/edit`}
+                  onItemClick={() => setOpenDropdownId(null)}
+                  className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                >
+                  <div className="flex items-center gap-2">
+                    <Edit className="h-4 w-4" />
+                    <span>Chỉnh sửa</span>
+                  </div>
+                </DropdownItem>
+
+                {/* Print Barcode */}
+                <DropdownItem
+                  onClick={() => handlePrintBarcode(row.original)}
+                  disabled={!row.original.barcode}
+                  className="text-green-600! hover:bg-green-50! dark:text-green-400! dark:hover:bg-green-900/20!"
+                >
+                  <div className="flex items-center gap-2">
+                    <Printer className="h-4 w-4" />
+                    <span>In mã vạch</span>
+                  </div>
+                </DropdownItem>
+
+                {/* Toggle Status */}
+                <DropdownItem
+                  onClick={() => handleToggleStatus(row.original)}
+                  className={
+                    row.original.status === "active"
+                      ? "text-orange-600! hover:bg-orange-50! dark:text-orange-400! dark:hover:bg-orange-900/20!"
+                      : "text-green-600! hover:bg-green-50! dark:text-green-400! dark:hover:bg-green-900/20!"
+                  }
+                >
+                  <div className="flex items-center gap-2">
+                    {row.original.status === "active" ? (
+                      <>
+                        <XCircle className="h-4 w-4" />
+                        <span>Tạm ngưng</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="h-4 w-4" />
+                        <span>Kích hoạt</span>
+                      </>
+                    )}
+                  </div>
+                </DropdownItem>
+
+                {/* Delete */}
+                <DropdownItem
+                  onClick={() => onDelete?.(row.original)}
+                  className="text-red-600! hover:bg-red-50! dark:text-red-400! dark:hover:bg-red-900/20!"
+                >
+                  <div className="flex items-center gap-2">
+                    <Trash2 className="h-4 w-4" />
+                    <span>Xóa</span>
+                  </div>
+                </DropdownItem>
+              </Dropdown>
+            </div>
           </div>
         ),
         size: 100,
       }),
     ],
-    [enableSelection]
+    [enableSelection, data, openDropdownId]
   );
 
   const table = useReactTable({

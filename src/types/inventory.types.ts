@@ -1,7 +1,42 @@
 import type { BaseEntity } from "./common.types";
 import type { Product } from "./product.types";
-import type { User } from "./user.types";
 import { Warehouse, WarehouseType } from "./warehouse.types";
+
+// Inventory By Product Response
+export interface InventoryByProductResponse {
+  product: {
+    id: number;
+    sku: string;
+    productName: string;
+    productType: string;
+    unit: string;
+    minStockLevel?: number;
+  };
+  warehouses: Array<Inventory & {
+    availableQuantity: number;
+  }>;
+  summary: {
+    totalQuantity: number;
+    totalReserved: number;
+    totalAvailable: number;
+    onOrderQuantity: number;
+    warehouseCount: number;
+  };
+}
+
+// Inventory By Warehouse Response
+export interface InventoryByWarehouseResponse {
+  warehouseId: number;
+  productId: number;
+  quantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  product: {
+    sku: string;
+    productName: string;
+    minStockLevel: number;
+  };
+}
 
 // Inventory Interface
 export interface Inventory extends BaseEntity {
@@ -91,28 +126,6 @@ export interface LowStockAlert {
   currentQuantity: number;
   minStockLevel: number;
   shortage: number;
-}
-
-// Inventory By Product Response
-export interface InventoryByProductResponse {
-  product: {
-    id: number;
-    sku: string;
-    productName: string;
-    productType: string;
-    unit: string;
-    minStockLevel?: number;
-  };
-  warehouses: Array<Inventory & {
-    availableQuantity: number;
-  }>;
-  summary: {
-    totalQuantity: number;
-    totalReserved: number;
-    totalAvailable: number;
-    onOrderQuantity: number;
-    warehouseCount: number;
-  };
 }
 
 export interface CardStat {

@@ -1,19 +1,26 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import Link from "next/link";
 import { useInventory, useWarehouses, useInventoryStats } from "@/hooks/api";
 import { InventoryTable } from "@/components/inventory/InventoryTable";
-import { Can } from "@/components/auth";
 import { ApiResponse, CardStat, Inventory, Warehouse, WarehouseType } from "@/types";
 import { useDebounce } from "@/hooks";
 import Pagination from "@/components/tables/Pagination";
+import { AlertTriangle, Download, RotateCcw, Package, DollarSign, TrendingDown, AlertCircle, Search } from "lucide-react";
+import Button from "@/components/ui/button/Button";
+import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
+import { handleExportInventory } from "@/lib/excel";
+import { formatCurrency } from "@/lib/utils";
 
 export default function InventoryPage() {
+  const router = useRouter();
+  
   // Pagination & Filters
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const debouncedSearch = useDebounce(searchTerm, 400);
   const [warehouseFilter, setWarehouseFilter] = useState<number | "all">("all");
   const [warehouseTypeFilter, setWarehouseTypeFilter] = useState<WarehouseType | "all">("all");
@@ -25,7 +32,7 @@ export default function InventoryPage() {
   const warehouses = warehousesResponse?.data as unknown as Warehouse[] || [];
 
   // Fetch tồn kho
-  const { data, isLoading, error } = useInventory({
+  const { data, isLoading, error, refetch } = useInventory({
     page,
     limit,
     ...(debouncedSearch && { search: debouncedSearch }),
@@ -46,6 +53,22 @@ export default function InventoryPage() {
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
   }
+
+  // Hàm làm mới dữ liệu
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await refetch();
+      toast.success("Làm mới dữ liệu thành công!");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Hàm xuất Excel
+  const handleExportExcel = () => {
+    handleExportInventory(response);
+  };
 
   // Fetch thống kê từ endpoint khác (không ảnh hướng bởi pagination/filters)
   const { data: statsResponseWrapper } = useInventoryStats(
@@ -91,52 +114,38 @@ export default function InventoryPage() {
         </div>
 
         <div className="flex gap-3">
-          <Link
-            href="/inventory/alerts"
-            className="inline-flex items-center gap-2 rounded-lg border border-orange-300 bg-orange-50 px-4 py-2.5 text-sm font-medium text-orange-700 hover:bg-orange-100 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 dark:border-orange-800 dark:bg-orange-900/20 dark:text-orange-400 dark:hover:bg-orange-900/30"
+          <Button
+            onClick={handleExportExcel}
+            variant="outline"
+            size="ssmm"
           >
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
+            <Download className="h-5 w-5" />
+            Xuất Excel
+          </Button>
+
+          <Button
+            onClick={() => router.push("/inventory/alerts")}
+            size="ssmm"
+            variant="outlineWarning"
+          >
+            <AlertTriangle className="h-5 w-5" />
             Cảnh báo tồn thấp
             {stats.lowStockItems > 0 && (
               <span className="ml-1 rounded-full bg-orange-600 px-2 py-0.5 text-xs font-bold text-white">
                 {stats.lowStockItems}
               </span>
             )}
-          </Link>
+          </Button>
 
-          <Can permission="manage_inventory">
-            <Link
-              href="/inventory/transactions/create"
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
-            >
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              Nhập/Xuất kho
-            </Link>
-          </Can>
+          <Button
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            variant="primary"
+            size="ssmm"
+          >
+            <RotateCcw className={`h-5 w-5 ${isRefreshing ? "animate-spin" : ""}`} />
+            Làm mới dữ liệu
+          </Button>
         </div>
       </div>
 
@@ -153,19 +162,7 @@ export default function InventoryPage() {
               </p>
             </div>
             <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900/20">
-              <svg
-                className="h-8 w-8 text-blue-600 dark:text-blue-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                />
-              </svg>
+              <Package className="h-8 w-8 text-blue-600 dark:text-blue-400" />
             </div>
           </div>
         </div>
@@ -177,24 +174,12 @@ export default function InventoryPage() {
                 Giá trị tồn kho
               </p>
               <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
-                {stats.totalValue.toLocaleString("vi-VN")}
+                {formatCurrency(stats.totalValue)}
               </p>
               <p className="text-xs text-gray-500 dark:text-gray-400">VNĐ</p>
             </div>
             <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/20">
-              <svg
-                className="h-8 w-8 text-green-600 dark:text-green-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
+              <DollarSign className="h-8 w-8 text-green-600 dark:text-green-400" />
             </div>
           </div>
         </div>
@@ -210,19 +195,7 @@ export default function InventoryPage() {
               </p>
             </div>
             <div className="rounded-full bg-orange-100 p-3 dark:bg-orange-900/20">
-              <svg
-                className="h-8 w-8 text-orange-600 dark:text-orange-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                />
-              </svg>
+              <TrendingDown className="h-8 w-8 text-orange-600 dark:text-orange-400" />
             </div>
           </div>
         </div>
@@ -238,19 +211,7 @@ export default function InventoryPage() {
               </p>
             </div>
             <div className="rounded-full bg-red-100 p-3 dark:bg-red-900/20">
-              <svg
-                className="h-8 w-8 text-red-600 dark:text-red-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              </svg>
+              <AlertCircle className="h-8 w-8 text-red-600 dark:text-red-400" />
             </div>
           </div>
         </div>
@@ -268,19 +229,7 @@ export default function InventoryPage() {
             </label>
           <div className="relative">
             <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-              <svg
-                className="h-5 w-5 text-gray-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                />
-              </svg>
+              <Search className="h-5 w-5 text-gray-400" />
             </div>
             <input
               type="text"

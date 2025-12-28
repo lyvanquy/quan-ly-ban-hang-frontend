@@ -9,9 +9,9 @@ import { createTransferSchema, type TransferFormData } from "@/lib/validations/s
 import Button from "@/components/ui/button/Button";
 import { ProductSelector } from "@/components/inventory/ProductSelector";
 import { TransactionItems } from "@/components/inventory/TransactionItems";
-import { ConfirmDialog } from "@/components/ui/modal/ConfirmDialog";
 import { formatCurrency } from "@/lib/utils";
 import { ArrowLeft, Package } from "lucide-react";
+import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 
 export default function TransferTransactionPage() {
   const router = useRouter();
@@ -31,7 +31,7 @@ export default function TransferTransactionPage() {
     handleSubmit,
     getValues,
     formState: { errors, isSubmitting },
-  } = useForm<TransferFormData>({
+  } = useForm({
     resolver: zodResolver(createTransferSchema),
     defaultValues: {
       details: [],

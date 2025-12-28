@@ -9,6 +9,7 @@ import type {
   PaginationParams,
   CardStat,
   AlertFilters,
+  InventoryByWarehouseResponse,
 } from "@/types";
 import { toast } from "react-hot-toast";
 
@@ -43,7 +44,7 @@ export function useInventoryByWarehouse(warehouseId: number, enabled = true) {
   return useQuery({
     queryKey: [...inventoryKeys.all, "warehouse", warehouseId],
     queryFn: async () => {
-      const response = await api.get<ApiResponse<Inventory[]>>(
+      const response = await api.get<ApiResponse<InventoryByWarehouseResponse[]>>(
         `/inventory/warehouse/${warehouseId}`
       );
       return response;

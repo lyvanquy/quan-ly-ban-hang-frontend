@@ -13,12 +13,13 @@ import {
 } from "@/components/ui/table";
 import Badge, { type BadgeColor } from "@/components/ui/badge/Badge";
 import { WarehouseType, StatusCommon, ApiResponse, Warehouse, WarehouseCards } from "@/types";
-import { Calendar, CheckCircle, Edit, Eye, Package, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
+import { Calendar, CheckCircle, Edit, Eye, Package, Plus, Trash2, TrendingUp, Search, Box } from "lucide-react";
 import { useDebounce } from "@/hooks";
 import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import Button from "@/components/ui/button/Button";
 import { useRouter } from 'next/navigation';
+import { formatCurrency } from "@/lib/utils";
 
 export default function WarehousesPage() {
   const router = useRouter();
@@ -72,9 +73,13 @@ export default function WarehousesPage() {
 
   const handleConfirmDelete = async () => {
     if(!deletingWarehouse) return;
-    await deleteWarehouse.mutateAsync(deletingWarehouse.id);
-    setIsDeleteDialogOpen(false);
-    setDeletingWarehouse(null);
+    try {
+      await deleteWarehouse.mutateAsync(deletingWarehouse.id);
+    } catch (error) {}
+    finally {
+      setIsDeleteDialogOpen(false);
+      setDeletingWarehouse(null);
+    }
   }
 
   // Warehouse type labels
@@ -123,7 +128,7 @@ export default function WarehousesPage() {
         </div>
 
         <Can permission="create_warehouse">
-            <Button variant="primary" size="sm" onClick={() => router.push('/warehouses/create')}>
+            <Button variant="primary" size="ssm" onClick={() => router.push('/warehouses/create')}>
                 <Plus className="mr-2 h-5 w-5" />
                 Thêm kho mới
             </Button>
@@ -131,97 +136,133 @@ export default function WarehousesPage() {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {/* Total Categories Card */}
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
-            ) : (
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        {/* Total Warehouses Card */}
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
+          {statsLoading ? (
+            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
+          ) : (
             <>
-                <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Tổng số kho
-                    </p>
-                    <p className="mt-2 text-2xl font-bold text-blue-600 dark:text-blue-400">
+              <div className="flex items-center justify-between relative z-10">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                    Tổng số kho
+                  </p>
+                  <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
                     {warehouseCards?.totalWarehouses || 0}
-                    </p>
+                  </p>
                 </div>
-                <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900/30">
-                    <Package className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                <div className="relative">
+                  <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+                  <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                    <Package className="h-7 w-7 text-blue-600 dark:text-blue-400" strokeWidth={2} />
+                  </div>
                 </div>
-                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
+                <p className="text-xs text-gray-500 dark:text-gray-500">
+                  Tổng số kho trong hệ thống
+                </p>
+              </div>
             </>
-            )}
+          )}
         </div>
 
-        {/* Active Categories Card */}
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
-            ) : (
+        {/* Active Warehouses Card */}
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-green-950">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
+          {statsLoading ? (
+            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
+          ) : (
             <>
-                <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Đang hoạt động
-                    </p>
-                    <p className="mt-2 text-2xl font-bold text-green-600 dark:text-green-400">
+              <div className="flex items-center justify-between relative z-10">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                    Đang hoạt động
+                  </p>
+                  <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">
                     {warehouseCards?.activeWarehouses || 0}
-                    </p>
+                  </p>
                 </div>
-                <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-                    <CheckCircle className="h-6 w-6 text-green-600 dark:text-green-400" />
+                <div className="relative">
+                  <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+                  <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                    <CheckCircle className="h-7 w-7 text-green-600 dark:text-green-400" strokeWidth={2} />
+                  </div>
                 </div>
-                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
+                <p className="text-xs text-gray-500 dark:text-gray-500">
+                  Kho sẵn sàng hoạt động
+                </p>
+              </div>
             </>
-            )}
+          )}
         </div>
 
-        {/* Inactive Categories Card */}
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
-            ) : (
+        {/* Created This Month Card */}
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-yellow-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-yellow-950">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-500/10 rounded-full blur-3xl -z-0" />
+          {statsLoading ? (
+            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
+          ) : (
             <>
-                <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Tháng này
-                    </p>
-                    <p className="mt-2 text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+              <div className="flex items-center justify-between relative z-10">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                    Tạo tháng này
+                  </p>
+                  <p className="mt-3 text-3xl font-bold text-yellow-600 dark:text-yellow-400 transition-all duration-300 group-hover:scale-110">
                     {warehouseCards?.createdThisMonth || 0}
-                    </p>
+                  </p>
                 </div>
-                <div className="rounded-full bg-yellow-100 p-3 dark:bg-yellow-800">
-                    <Calendar className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
+                <div className="relative">
+                  <div className="absolute inset-0 bg-yellow-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+                  <div className="relative border-2 border-yellow-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                    <Calendar className="h-7 w-7 text-yellow-600 dark:text-yellow-400" strokeWidth={2} />
+                  </div>
                 </div>
-                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-yellow-200 dark:border-yellow-900">
+                <p className="text-xs text-gray-500 dark:text-gray-500">
+                  Kho mới được tạo
+                </p>
+              </div>
             </>
-            )}
+          )}
         </div>
 
-        {/* Root Categories Card */}
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded bg-gray-200 dark:bg-gray-800" />
-            ) : (
+        {/* Total Inventory Value Card */}
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-purple-950">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
+          {statsLoading ? (
+            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
+          ) : (
             <>
-                <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
+              <div className="flex items-center justify-between relative z-10">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                     Tổng tồn kho
-                    </p>
-                    <p className="mt-2 text-2xl font-bold text-purple-600 dark:text-purple-400">
-                    {warehouseCards?.totalInventoryValue || 0}
-                    </p>
+                  </p>
+                  <p className="mt-3 text-3xl font-bold text-purple-600 dark:text-purple-400 transition-all duration-300 group-hover:scale-110">
+                    {formatCurrency(warehouseCards?.totalInventoryValue || 0)}
+                  </p>
                 </div>
-                <div className="rounded-full bg-purple-100 p-3 dark:bg-purple-900/30">
-                    <TrendingUp className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+                <div className="relative">
+                  <div className="absolute inset-0 bg-purple-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+                  <div className="relative border-2 border-purple-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                    <TrendingUp className="h-7 w-7 text-purple-600 dark:text-purple-400" strokeWidth={2} />
+                  </div>
                 </div>
-                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-purple-200 dark:border-purple-900">
+                <p className="text-xs text-gray-500 dark:text-gray-500">
+                  Giá trị sản phẩm trong kho
+                </p>
+              </div>
             </>
-            )}
+          )}
         </div>
       </div>
 
@@ -238,19 +279,7 @@ export default function WarehousesPage() {
                 </label>
                 <div className="relative">
                     <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                    <svg
-                        className="h-5 w-5 text-gray-400"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                        />
-                    </svg>
+                    <Search className="h-5 w-5 text-gray-400" />
                     </div>
                     <input
                     type="text"
@@ -339,19 +368,7 @@ export default function WarehousesPage() {
           </div>
         ) : warehouses.length === 0 ? (
           <div className="flex h-64 flex-col items-center justify-center text-gray-500 dark:text-gray-400">
-            <svg
-              className="mb-4 h-12 w-12"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-              />
-            </svg>
+            <Box className="mb-4 h-12 w-12" />
             <p className="text-sm">Không tìm thấy kho nào</p>
           </div>
         ) : (

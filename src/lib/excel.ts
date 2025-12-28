@@ -1,4 +1,4 @@
-import { ProductionOrder, User, UserStatus, Attendance, Product } from "@/types";
+import { ProductionOrder, User, UserStatus, Attendance, Product, Inventory } from "@/types";
 import { format } from "date-fns";
 import { PRODUCTION_STATUS_LABELS } from "./constants";
 import * as XLSX from "xlsx";
@@ -201,61 +201,397 @@ export const handleExportAttendance = (
 };
 
 export const handleExportExcelMaterial = (products: Product[]) => {
-    if (products.length === 0) {
-      alert("Không có dữ liệu để xuất!");
-      return;
+  if (products.length === 0) {
+    alert("Không có dữ liệu để xuất!");
+    return;
+  }
+
+  // Prepare data for export
+  const exportData = products.map((product) => ({
+    SKU: product.sku,
+    "Tên sản phẩm": product.productName,
+    "Loại sản phẩm": "Nguyên liệu",
+    "Danh mục": product.category?.categoryName || "",
+    "Nhà cung cấp": product.supplier?.supplierName || "",
+    "Đơn vị": product.unit,
+    Barcode: product.barcode || "",
+    "Giá nhập": product.purchasePrice || 0,
+    "Giá bán lẻ": product.sellingPriceRetail || 0,
+    "Giá bán sỉ": product.sellingPriceWholesale || 0,
+    "Giá VIP": product.sellingPriceVip || 0,
+    "Tồn tối thiểu": product.minStockLevel || 0,
+    "Trạng thái":
+      product.status === "active"
+        ? "Hoạt động"
+        : product.status === "inactive"
+        ? "Tạm ngưng"
+        : "Ngừng kinh doanh",
+  }));
+
+  // Create worksheet
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+  // Set column widths
+  const columnWidths = [
+    { wch: 15 }, // SKU
+    { wch: 30 }, // Tên sản phẩm
+    { wch: 15 }, // Loại sản phẩm
+    { wch: 20 }, // Danh mục
+    { wch: 20 }, // Nhà cung cấp
+    { wch: 10 }, // Đơn vị
+    { wch: 15 }, // Barcode
+    { wch: 12 }, // Giá nhập
+    { wch: 12 }, // Giá bán lẻ
+    { wch: 12 }, // Giá bán sỉ
+    { wch: 12 }, // Giá VIP
+    { wch: 12 }, // Tồn tối thiểu
+    { wch: 15 }, // Trạng thái
+  ];
+  worksheet["!cols"] = columnWidths;
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Sản phẩm");
+
+  // Export file
+  const fileName = `Danh_sach_san_pham_${
+    new Date().toISOString().split("T")[0]
+  }.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};
+
+export const handleExportExcelPackaging = (products: Product[]) => {
+  if (products.length === 0) {
+    alert("Không có dữ liệu để xuất!");
+    return;
+  }
+
+  // Prepare data for export
+  const exportData = products.map((product) => ({
+    SKU: product.sku,
+    "Tên sản phẩm": product.productName,
+    "Loại sản phẩm": "Bao bì",
+    "Danh mục": product.category?.categoryName || "",
+    "Nhà cung cấp": product.supplier?.supplierName || "",
+    "Đơn vị": product.unit,
+    Barcode: product.barcode || "",
+    "Giá nhập": product.purchasePrice || 0,
+    "Giá bán lẻ": product.sellingPriceRetail || 0,
+    "Giá bán sỉ": product.sellingPriceWholesale || 0,
+    "Giá VIP": product.sellingPriceVip || 0,
+    "Tồn tối thiểu": product.minStockLevel || 0,
+    "Trạng thái":
+      product.status === "active"
+        ? "Hoạt động"
+        : product.status === "inactive"
+        ? "Tạm ngưng"
+        : "Ngừng kinh doanh",
+  }));
+
+  // Create worksheet
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+  // Set column widths
+  const columnWidths = [
+    { wch: 15 }, // SKU
+    { wch: 30 }, // Tên sản phẩm
+    { wch: 15 }, // Loại sản phẩm
+    { wch: 20 }, // Danh mục
+    { wch: 20 }, // Nhà cung cấp
+    { wch: 10 }, // Đơn vị
+    { wch: 15 }, // Barcode
+    { wch: 12 }, // Giá nhập
+    { wch: 12 }, // Giá bán lẻ
+    { wch: 12 }, // Giá bán sỉ
+    { wch: 12 }, // Giá VIP
+    { wch: 12 }, // Tồn tối thiểu
+    { wch: 15 }, // Trạng thái
+  ];
+  worksheet["!cols"] = columnWidths;
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Sản phẩm");
+
+  // Export file
+  const fileName = `Danh_sach_san_pham_${
+    new Date().toISOString().split("T")[0]
+  }.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};
+
+export interface ImportPackagingResult {
+  successful: number;
+  failed: number;
+  duplicates: number;
+  errors: Array<{
+    row: number;
+    sku: string;
+    message: string;
+  }>;
+}
+
+export const handleImportExcelPackaging = async (
+  file: File,
+  existingSkus: Set<string>,
+  categories: Array<{ id: number; categoryName: string }>,
+  suppliers: Array<{ id: number; supplierName: string }>
+): Promise<{
+  data: Array<any>;
+  errors: Array<{ row: number; sku: string; message: string }>;
+  duplicates: Array<{ row: number; sku: string }>;
+}> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = async (e) => {
+      try {
+        const data = e.target?.result;
+        const workbook = XLSX.read(data, { type: "binary" });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        const validProducts: any[] = [];
+        const errors: Array<{ row: number; sku: string; message: string }> = [];
+        const duplicates: Array<{ row: number; sku: string }> = [];
+        const processedSkus = new Set<string>();
+
+        // Map column names for flexibility
+        const columnMapping: Record<string, string[]> = {
+          sku: ["SKU", "sku", "Mã SKU"],
+          productName: ["Tên sản phẩm", "productName", "Product Name"],
+          categoryName: ["Danh mục", "categoryName", "Category"],
+          supplierName: ["Nhà cung cấp", "supplierName", "Supplier"],
+          unit: ["Đơn vị", "unit", "Unit"],
+          barcode: ["Barcode", "barcode", "Mã vạch"],
+          purchasePrice: ["Giá nhập", "purchasePrice", "Purchase Price"],
+          sellingPriceRetail: ["Giá bán lẻ", "sellingPriceRetail", "Retail Price"],
+          sellingPriceWholesale: ["Giá bán sỉ", "sellingPriceWholesale", "Wholesale Price"],
+          sellingPriceVip: ["Giá VIP", "sellingPriceVip", "VIP Price"],
+          minStockLevel: ["Tồn tối thiểu", "minStockLevel", "Min Stock"],
+          status: ["Trạng thái", "status", "Status"],
+        };
+
+        const getColumnValue = (row: any, columnAlternatives: string[]) => {
+          for (const alt of columnAlternatives) {
+            if (row[alt] !== undefined && row[alt] !== null) {
+              return row[alt];
+            }
+          }
+          return undefined;
+        };
+
+        jsonData.forEach((row: any, index: number) => {
+          const rowNumber = index + 2; // Excel rows start from 1, plus header
+          const sku = getColumnValue(row, columnMapping.sku);
+          const productName = getColumnValue(row, columnMapping.productName);
+          const unit = getColumnValue(row, columnMapping.unit);
+          const categoryName = getColumnValue(row, columnMapping.categoryName);
+          const supplierName = getColumnValue(row, columnMapping.supplierName);
+
+          // Validations
+          if (!sku || !sku.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              sku: sku || "N/A",
+              message: "SKU là bắt buộc",
+            });
+            return;
+          }
+
+          const skuStr = sku.toString().trim().toUpperCase();
+
+          // Check for duplicates in existing data
+          if (existingSkus.has(skuStr)) {
+            duplicates.push({
+              row: rowNumber,
+              sku: skuStr,
+            });
+            return;
+          }
+
+          // Check for duplicates in current import
+          if (processedSkus.has(skuStr)) {
+            errors.push({
+              row: rowNumber,
+              sku: skuStr,
+              message: "SKU bị trùng trong file nhập",
+            });
+            return;
+          }
+
+          if (!productName || !productName.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              sku: skuStr,
+              message: "Tên sản phẩm là bắt buộc",
+            });
+            return;
+          }
+
+          if (!unit || !unit.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              sku: skuStr,
+              message: "Đơn vị là bắt buộc",
+            });
+            return;
+          }
+
+          // Find category ID
+          let categoryId = undefined;
+          if (categoryName && categoryName.toString().trim()) {
+            const category = categories.find(
+              (c) => c.categoryName.toLowerCase() === categoryName.toString().trim().toLowerCase()
+            );
+            if (!category) {
+              errors.push({
+                row: rowNumber,
+                sku: skuStr,
+                message: `Danh mục "${categoryName}" không tồn tại`,
+              });
+              return;
+            }
+            categoryId = category.id;
+          }
+
+          // Find supplier ID
+          let supplierId = undefined;
+          if (supplierName && supplierName.toString().trim()) {
+            const supplier = suppliers.find(
+              (s) => s.supplierName.toLowerCase() === supplierName.toString().trim().toLowerCase()
+            );
+            if (!supplier) {
+              errors.push({
+                row: rowNumber,
+                sku: skuStr,
+                message: `Nhà cung cấp "${supplierName}" không tồn tại`,
+              });
+              return;
+            }
+            supplierId = supplier.id;
+          }
+
+          // Parse prices
+          const parsePrice = (val: any) => {
+            const num = parseFloat(val);
+            return isNaN(num) || num < 0 ? 0 : num;
+          };
+
+          const purchasePrice = parsePrice(getColumnValue(row, columnMapping.purchasePrice) || 0);
+          const sellingPriceRetail = parsePrice(
+            getColumnValue(row, columnMapping.sellingPriceRetail) || 0
+          );
+          const sellingPriceWholesale = parsePrice(
+            getColumnValue(row, columnMapping.sellingPriceWholesale) || 0
+          );
+          const sellingPriceVip = parsePrice(getColumnValue(row, columnMapping.sellingPriceVip) || 0);
+          const minStockLevel = parsePrice(getColumnValue(row, columnMapping.minStockLevel) || 0);
+
+          // Parse status
+          let status: "active" | "inactive" | "discontinued" = "active";
+          const statusVal = getColumnValue(row, columnMapping.status);
+          if (statusVal) {
+            const statusStr = statusVal.toString().toLowerCase().trim();
+            if (statusStr === "tạm ngưng" || statusStr === "inactive") {
+              status = "inactive";
+            } else if (statusStr === "ngừng kinh doanh" || statusStr === "discontinued") {
+              status = "discontinued";
+            }
+          }
+
+          validProducts.push({
+            sku: skuStr,
+            productName: productName.toString().trim(),
+            productType: "packaging",
+            categoryId,
+            supplierId,
+            unit: unit.toString().trim(),
+            barcode: getColumnValue(row, columnMapping.barcode)?.toString().trim() || undefined,
+            purchasePrice,
+            sellingPriceRetail,
+            sellingPriceWholesale,
+            sellingPriceVip,
+            minStockLevel,
+            status,
+          });
+
+          processedSkus.add(skuStr);
+        });
+
+        resolve({
+          data: validProducts,
+          errors,
+          duplicates,
+        });
+      } catch (error: any) {
+        reject(new Error(`Lỗi khi đọc file: ${error.message}`));
+      }
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Lỗi khi đọc file"));
+    };
+
+    reader.readAsBinaryString(file);
+  });
+};
+
+export const handleExportInventory = (inventories: Inventory[]) => {
+  if (!inventories || inventories.length === 0) {
+    alert("Không có dữ liệu tồn kho để xuất!");
+    return;
+  }
+
+  // Prepare data for export
+  const exportData = inventories.map((item) => {
+    let updatedAtStr = "—";
+    try {
+      if (item.updatedAt) {
+        updatedAtStr = format(new Date(item.updatedAt), "dd/MM/yyyy HH:mm");
+      }
+    } catch (e) {
+      updatedAtStr = "—";
     }
 
-    // Prepare data for export
-    const exportData = products.map((product) => ({
-      SKU: product.sku,
-      "Tên sản phẩm": product.productName,
-      "Loại sản phẩm": "Nguyên liệu",
-      "Danh mục": product.category?.categoryName || "",
-      "Nhà cung cấp": product.supplier?.supplierName || "",
-      "Đơn vị": product.unit,
-      Barcode: product.barcode || "",
-      "Giá nhập": product.purchasePrice || 0,
-      "Giá bán lẻ": product.sellingPriceRetail || 0,
-      "Giá bán sỉ": product.sellingPriceWholesale || 0,
-      "Giá VIP": product.sellingPriceVip || 0,
-      "Tồn tối thiểu": product.minStockLevel || 0,
-      "Trạng thái":
-        product.status === "active"
-          ? "Hoạt động"
-          : product.status === "inactive"
-          ? "Tạm ngưng"
-          : "Ngừng kinh doanh",
-    }));
+    return {
+      "Mã sản phẩm": item.product?.sku || "",
+      "Tên sản phẩm": item.product?.productName || "",
+      "SKU": item.product?.sku || "",
+      "Kho": item.warehouse?.warehouseName || "",
+      "Số lượng tồn": Number(item.quantity || 0),
+      "Số lượng đặt chỗ": Number(item.reservedQuantity || 0),
+      "Số lượng khả dụng": Number(item.quantity || 0) - Number(item.reservedQuantity || 0),
+      "Giá nhập": Number(item.product?.purchasePrice || 0),
+      "Tồn kho tối thiểu": item.product?.minStockLevel || 0,
+      "Ngày cập nhật": updatedAtStr,
+    };
+  });
 
-    // Create worksheet
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
+  // Create worksheet
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
 
-    // Set column widths
-    const columnWidths = [
-      { wch: 15 }, // SKU
-      { wch: 30 }, // Tên sản phẩm
-      { wch: 15 }, // Loại sản phẩm
-      { wch: 20 }, // Danh mục
-      { wch: 20 }, // Nhà cung cấp
-      { wch: 10 }, // Đơn vị
-      { wch: 15 }, // Barcode
-      { wch: 12 }, // Giá nhập
-      { wch: 12 }, // Giá bán lẻ
-      { wch: 12 }, // Giá bán sỉ
-      { wch: 12 }, // Giá VIP
-      { wch: 12 }, // Tồn tối thiểu
-      { wch: 15 }, // Trạng thái
-    ];
-    worksheet["!cols"] = columnWidths;
+  // Set column widths
+  const columnWidths = [
+    { wch: 15 }, // Mã sản phẩm
+    { wch: 30 }, // Tên sản phẩm
+    { wch: 12 }, // SKU
+    { wch: 20 }, // Kho
+    { wch: 15 }, // Số lượng tồn
+    { wch: 15 }, // Số lượng đặt chỗ
+    { wch: 18 }, // Số lượng khả dụng
+    { wch: 12 }, // Giá nhập
+    { wch: 15 }, // Tồn kho tối thiểu
+    { wch: 18 }, // Ngày cập nhật
+  ];
+  worksheet["!cols"] = columnWidths;
 
-    // Create workbook
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Sản phẩm");
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Tồn kho");
 
-    // Export file
-    const fileName = `Danh_sach_san_pham_${
-      new Date().toISOString().split("T")[0]
-    }.xlsx`;
-    XLSX.writeFile(workbook, fileName);
-  };
+  // Export file
+  const fileName = `ton_kho_${new Date().toISOString().split("T")[0]}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};

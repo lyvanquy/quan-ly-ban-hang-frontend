@@ -13,6 +13,7 @@ import type {
 } from "@/types";
 import { toast } from "react-hot-toast";
 import { type ProductFormData } from "@/lib/validations";
+import { getLabelNameByType } from "@/lib/product";
 
 // Query Keys
 export const productKeys = {
@@ -90,13 +91,13 @@ export function useCreateProduct() {
       const response = await api.post<ApiResponse<Product>>("/products", data);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: productKeys.lists() });
       queryClient.invalidateQueries({ queryKey: productKeys.stats() });
-      toast.success("Tạo sản phẩm thành công!");
+      toast.success(`Tạo ${getLabelNameByType((response as any).productType)} thành công!`);
     },
     onError: (error: any) => {
-      toast.error(error?.error?.message || "Tạo sản phẩm thất bại!");
+      toast.error(error?.error?.message || "Tạo thất bại!");
     },
   });
 }

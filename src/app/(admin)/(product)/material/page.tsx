@@ -8,7 +8,6 @@ import {
   useCategories,
   useSuppliers,
   useRawMaterialStats,
-  type RawMaterialStats,
   useWarehouses,
 } from "@/hooks/api";
 import { Can } from "@/components/auth";
@@ -17,7 +16,7 @@ import Button from "@/components/ui/button/Button";
 import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import { ApiResponse, Category, Product, Supplier, Warehouse, type ProductStatus } from "@/types";
+import { ApiResponse, Category, Product, RawMaterialStats, Supplier, Warehouse, type ProductStatus } from "@/types";
 import { Download, Plus, AlertTriangle, Clock, DollarSign, Package, Printer } from "lucide-react";
 import { useDebounce } from "@/hooks";
 import { handleExportExcelMaterial } from "@/lib/excel";
@@ -466,6 +465,7 @@ export default function ProductsPage() {
         urlProduct="material"
         name="Tên nguyên liệu"
         priceName="Giá nhập"
+        priceKey="purchasePrice"
         isLoading={isLoading}
         enableSelection={false}
         onDelete={handleDeleteClick}

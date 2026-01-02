@@ -1,481 +1,312 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useEffect, useState, useMemo } from "react";
 import {
-  useDebtReconciliations,
-  useDebtReconciliationStatistics,
-  useDeleteDebtReconciliation,
-  useExportReconciliationPDF,
-  useSendReconciliationEmail,
-  useConfirmReconciliation,
-  useDisputeReconciliation,
-} from "@/hooks/api/useDebtReconciliation";
-import type { ReconciliationType, ReconciliationStatusType } from "@/types";
-import ReconciliationStatus, {
-  ReconciliationTypeBadge,
-  EntityTypeBadge,
-} from "@/components/finance/ReconciliationStatus";
-import Button from "@/components/ui/button/Button";
-import { Can } from "@/components/auth/Can";
-import {
-  Plus,
-  Search,
-  Filter,
-  FileText,
-  CheckCircle,
-  AlertTriangle,
-  Clock,
-  Download,
-  Mail,
-  Trash2,
+    Plus, Filter, RefreshCcw, DollarSign, Calendar, Layers,
+    Activity, ShieldAlert, AlertTriangle, MapPin, Users, UserCog,
+    Search, XCircle, ArrowUpRight, ArrowDownLeft, Info, Scale // ✅ Import thêm Scale (cân) cho Điều chỉnh
 } from "lucide-react";
+
+// Import Hooks
+import {
+    useDebtReconciliations,
+    useSyncSnapBatch,
+    useSyncFullBatch,
+    useDebtEmployees,
+    // useDebtProvinces // Tạm bỏ nếu dùng Input text cho linh hoạt
+} from "@/hooks/api/useDebtReconciliation";
+import { useDebounce } from "@/hooks/useDebounce";
+
+// Import Components
+import Button from "@/components/ui/button/Button";
+import { Modal } from "@/components/ui/modal";
+import DebtReconciliationTable from "@/components/finance/ReconciliationTable";
+import DebtReconciliationModals from "@/components/finance/ReconciliationModals";
+import IntegrityWidget from "@/components/finance/IntegrityWidget";
 import { formatCurrency } from "@/lib/utils";
-import { format } from "date-fns";
+
+// Types
+import type { DebtListItem, DebtSummary, DebtReconciliationParams } from "@/types/debt-reconciliation.types";
 
 export default function DebtReconciliationPage() {
-  const router = useRouter();
+    const isAdmin = true;
 
-  // Filters State
-  const [searchTerm, setSearchTerm] = useState("");
-  const [typeFilter, setTypeFilter] = useState<ReconciliationType | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<ReconciliationStatusType | "all">("all");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+    // --- 1. LOCAL STATE ---
+    const [searchTerm, setSearchTerm] = useState("");
+    const [provinceTerm, setProvinceTerm] = useState(""); // ✅ State riêng cho tỉnh
+    
+    // Debounce cả 2 trường search text
+    const debouncedSearch = useDebounce(searchTerm, 500); 
+    const debouncedProvince = useDebounce(provinceTerm, 500);
 
-  // Data Fetching
-  const { data, isLoading } = useDebtReconciliations({
-    reconciliationType: typeFilter !== "all" ? typeFilter : undefined,
-    status: statusFilter !== "all" ? statusFilter : undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-    search: searchTerm || undefined,
-  });
-
-  const { data: statsData } = useDebtReconciliationStatistics({
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-  });
-
-  const reconciliations = data?.data?.reconciliations || [];
-  const statistics = statsData?.data;
-
-  // Mutations
-  const deleteReconciliation = useDeleteDebtReconciliation();
-  const exportPDF = useExportReconciliationPDF();
-  const sendEmail = useSendReconciliationEmail();
-  const confirmReconciliation = useConfirmReconciliation();
-  const disputeReconciliation = useDisputeReconciliation();
-
-  // Handlers
-  const handleDelete = async (id: number, code: string) => {
-    if (
-      !window.confirm(
-        `Xóa đối chiếu "${code}"?\n\nThao tác này không thể hoàn tác.`
-      )
-    ) {
-      return;
-    }
-
-    await deleteReconciliation.mutateAsync(id);
-  };
-
-  const handleExportPDF = async (id: number) => {
-    await exportPDF.mutateAsync(id);
-  };
-
-  const handleSendEmail = async (id: number, code: string) => {
-    if (
-      !window.confirm(
-        `Gửi email đối chiếu "${code}" cho khách hàng/nhà cung cấp?`
-      )
-    ) {
-      return;
-    }
-
-    await sendEmail.mutateAsync(id);
-  };
-
-  const handleConfirm = async (id: number) => {
-    const name = window.prompt("Nhập tên người xác nhận:");
-    if (!name) return;
-
-    const email = window.prompt("Nhập email người xác nhận:");
-    if (!email) return;
-
-    await confirmReconciliation.mutateAsync({
-      id,
-      data: { confirmedByName: name, confirmedByEmail: email },
+    const [filters, setFilters] = useState<DebtReconciliationParams>({
+        page: 1,
+        limit: 20,
+        year: new Date().getFullYear(),
+        type: undefined,
+        status: undefined,
+        assignedUserId: undefined,
+        province: undefined
     });
-  };
 
-  const handleDispute = async (id: number) => {
-    const reason = window.prompt("Nhập lý do tranh chấp:");
-    if (!reason) return;
+    const [isMaintenanceModalOpen, setMaintenanceModalOpen] = useState(false);
+    const [countdown, setCountdown] = useState(10);
+    const [isCreateModalOpen, setCreateModalOpen] = useState(false);
 
-    await disputeReconciliation.mutateAsync({
-      id,
-      data: { discrepancyReason: reason },
-    });
-  };
+    // --- 2. DATA FETCHING ---
+    const queryParams = useMemo(() => ({
+        ...filters,
+        search: debouncedSearch,
+        province: debouncedProvince // ✅ Truyền province đã debounce vào query
+    }), [filters, debouncedSearch, debouncedProvince]);
 
-  const handleResetFilters = () => {
-    setSearchTerm("");
-    setTypeFilter("all");
-    setStatusFilter("all");
-    setFromDate("");
-    setToDate("");
-  };
+    const { data: apiResponse, isLoading: isLoadingList, refetch } = useDebtReconciliations(queryParams);
+    const { data: employees } = useDebtEmployees();
+    
+    const { mutate: syncSnapBatch, isPending: isSnapping } = useSyncSnapBatch();
+    const { mutate: syncFullBatch, isPending: isFulling } = useSyncFullBatch();
+    const isBatchProcessing = isSnapping || isFulling;
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Đối Chiếu Công Nợ
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Quản lý đối chiếu công nợ với khách hàng và nhà cung cấp
-          </p>
-        </div>
-        <Can permission="finance.create">
-          <Button
-            variant="primary"
-            onClick={() => router.push("/finance/debt-reconciliation/create")}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Tạo Đối Chiếu
-          </Button>
-        </Can>
-      </div>
+    // --- 3. LOGIC XỬ LÝ DỮ LIỆU HIỂN THỊ ---
+    const rawData = apiResponse as any; 
+    const tableData: DebtListItem[] = Array.isArray(rawData) ? rawData : (Array.isArray(rawData?.data) ? rawData.data : []);
+    
+    // ✅ Ưu tiên lấy Summary từ Server (đã tách riêng, không bị ảnh hưởng bởi filter search)
+    const backendSummary = rawData?.meta?.summary as DebtSummary | undefined;
 
-      {/* Statistics Cards */}
-      {statistics && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Total */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tổng đối chiếu
-                </p>
-                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  {statistics.totalReconciliations}
-                </p>
-              </div>
-              <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900/30">
-                <FileText className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-              </div>
+    // Fallback: Tính Client-side (chỉ khi server chưa trả về)
+    const pageSummary: DebtSummary = useMemo(() => tableData.reduce((acc, item) => ({
+        opening: acc.opening + Number(item.openingBalance || 0),
+        increase: acc.increase + Number(item.increasingAmount || 0),
+        returnAmount: (acc.returnAmount || 0) + Number(item.returnAmount || 0), 
+        adjustmentAmount: (acc.adjustmentAmount || 0) + Number(item.adjustmentAmount || 0),
+        payment: acc.payment + Number(item.decreasingAmount || 0),
+        closing: acc.closing + Number(item.closingBalance || 0),
+    }), { opening: 0, increase: 0, returnAmount: 0, adjustmentAmount: 0, payment: 0, closing: 0 }), [tableData]);
+
+    const finalSummary = backendSummary || pageSummary;
+    const summaryInfoText = backendSummary ? "Thống kê: Toàn hệ thống (Cố định)" : "Thống kê: Trang hiện tại";
+    const currentViewYear = filters.year || new Date().getFullYear();
+
+    // --- 4. HANDLERS ---
+    const handleResetFilters = () => {
+        setSearchTerm("");
+        setProvinceTerm("");
+        setFilters({
+            page: 1,
+            limit: 20,
+            year: new Date().getFullYear(),
+            type: undefined,
+            status: undefined,
+            assignedUserId: undefined,
+            province: undefined
+        });
+    };
+
+    const updateFilter = (key: keyof DebtReconciliationParams, value: any) => {
+        setFilters(prev => ({ ...prev, [key]: value, page: 1 }));
+    };
+
+    useEffect(() => {
+        let timer: NodeJS.Timeout;
+        if (isMaintenanceModalOpen && countdown > 0) {
+            timer = setInterval(() => setCountdown((prev) => prev - 1), 1000);
+        }
+        return () => clearInterval(timer);
+    }, [isMaintenanceModalOpen, countdown]);
+
+    const handleOpenMaintenance = () => { setCountdown(10); setMaintenanceModalOpen(true); };
+    const handleConfirmMaintenance = () => { syncFullBatch({ year: currentViewYear }); setMaintenanceModalOpen(false); };
+    const handleDailySync = () => { if (confirm(`Chốt sổ nhanh cho danh sách hiện tại?`)) syncSnapBatch({ year: currentViewYear }); };
+
+    return (
+        <div className="space-y-6 p-6 max-w-[1600px] mx-auto bg-gray-50/50 min-h-screen">
+            {/* HEADER */}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-gray-900 flex items-center gap-2">
+                        Tổng hợp công nợ <span className="text-blue-600 px-2 py-0.5 bg-blue-50 rounded text-lg border border-blue-100">Master View</span>
+                    </h1>
+                    <p className="text-sm text-gray-500 mt-1">Quản lý và đối soát công nợ toàn hệ thống.</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    {isAdmin && (
+                        <Button variant="danger" onClick={handleOpenMaintenance} isLoading={isFulling} disabled={isBatchProcessing} className="gap-2 shadow-sm opacity-90 hover:opacity-100">
+                            <ShieldAlert className="h-4 w-4" /> Tính lại toàn bộ công nợ
+                        </Button>
+                    )}
+                    <Button variant="outline" onClick={handleDailySync} isLoading={isSnapping} disabled={isBatchProcessing} className="bg-white text-indigo-600 border-indigo-200 hover:bg-indigo-50 gap-2">
+                        <Layers className="h-4 w-4" /> Tính lại công nợ kỳ
+                    </Button>
+                    <Button onClick={() => setCreateModalOpen(true)} className="gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md">
+                        <Plus className="h-4 w-4" /> Tạo mới/Cập nhật
+                    </Button>
+                </div>
             </div>
-          </div>
 
-          {/* Pending */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Chờ xác nhận
-                </p>
-                <p className="mt-2 text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                  {statistics.pendingReconciliations}
-                </p>
-              </div>
-              <div className="rounded-full bg-yellow-100 p-3 dark:bg-yellow-900/30">
-                <Clock className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
-              </div>
-            </div>
-          </div>
+            <IntegrityWidget year={currentViewYear} />
 
-          {/* Confirmed */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Đã xác nhận
-                </p>
-                <p className="mt-2 text-2xl font-bold text-green-600 dark:text-green-400">
-                  {statistics.confirmedReconciliations}
-                </p>
-              </div>
-              <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-                <CheckCircle className="h-6 w-6 text-green-600 dark:text-green-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Disputed */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tranh chấp
-                </p>
-                <p className="mt-2 text-2xl font-bold text-red-600 dark:text-red-400">
-                  {statistics.disputedReconciliations}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Chênh lệch: {formatCurrency(statistics.totalDiscrepancy)}
-                </p>
-              </div>
-              <div className="rounded-full bg-red-100 p-3 dark:bg-red-900/30">
-                <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Tìm mã đối chiếu, đối tác..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-
-          {/* Type Filter */}
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as any)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-          >
-            <option value="all">Tất cả loại</option>
-            <option value="monthly">Theo tháng</option>
-            <option value="quarterly">Theo quý</option>
-            <option value="yearly">Theo năm</option>
-          </select>
-
-          {/* Status Filter */}
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-          >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="pending">Chờ xác nhận</option>
-            <option value="confirmed">Đã xác nhận</option>
-            <option value="disputed">Tranh chấp</option>
-          </select>
-
-          {/* Reset Button */}
-          <Button variant="outline" onClick={handleResetFilters}>
-            <Filter className="mr-2 h-4 w-4" />
-            Reset Filters
-          </Button>
-        </div>
-
-        {/* Date Range */}
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Từ ngày
-            </label>
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Đến ngày
-            </label>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-        {isLoading ? (
-          <div className="flex h-64 items-center justify-center">
-            <div className="text-gray-500">Đang tải...</div>
-          </div>
-        ) : reconciliations.length === 0 ? (
-          <div className="flex h-64 flex-col items-center justify-center">
-            <p className="text-gray-500">Không có đối chiếu nào</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Mã đối chiếu
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Loại
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Đối tượng
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Kỳ
-                  </th>
-                  <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Số dư cuối
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Trạng thái
-                  </th>
-                  <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Thao tác
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                {reconciliations.map((reconciliation: any) => (
-                  <tr
-                    key={reconciliation.id}
-                    className="hover:bg-gray-50 dark:hover:bg-gray-800"
-                  >
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="font-medium text-gray-900 dark:text-white">
-                        {reconciliation.reconciliationCode}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {format(
-                          new Date(reconciliation.reconciliationDate),
-                          "dd/MM/yyyy"
-                        )}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <ReconciliationTypeBadge
-                        reconciliationType={reconciliation.reconciliationType}
-                        size="sm"
-                      />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="mb-1">
-                        <EntityTypeBadge
-                          hasCustomer={!!reconciliation.customerId}
-                          hasSupplier={!!reconciliation.supplierId}
-                          size="sm"
-                        />
-                      </div>
-                      <div className="text-sm text-gray-900 dark:text-white">
-                        {reconciliation.customer?.customer_name ||
-                          reconciliation.supplier?.supplier_name ||
-                          "N/A"}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">
-                        {reconciliation.period}
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <div className="font-semibold text-gray-900 dark:text-white">
-                        {formatCurrency(reconciliation.closingBalance)}
-                      </div>
-                      {reconciliation.discrepancyAmount !== 0 && (
-                        <div className="text-xs text-red-600">
-                          Chênh lệch:{" "}
-                          {formatCurrency(reconciliation.discrepancyAmount)}
+            {/* FINANCIAL STRIP */}
+            <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-xs text-gray-500 ml-1 italic">
+                    <Info className="h-3.5 w-3.5" />
+                    <span>{summaryInfoText}</span>
+                </div>
+                
+                {/* ✅ UPDATE: Grid hiển thị thêm cột mới */}
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <SummaryCard label="Nợ đầu kỳ" value={finalSummary.opening} icon={Activity} color="text-gray-600" bg="bg-white" />
+                    <SummaryCard label="Tổng mua (+)" value={finalSummary.increase} icon={ArrowUpRight} color="text-blue-600" bg="bg-white" />
+                    
+                    {/* ✅ Thẻ Trả hàng */}
+                    <SummaryCard label="Tổng trả hàng (-)" value={finalSummary.returnAmount} icon={ArrowDownLeft} color="text-indigo-600" bg="bg-white" />
+                    
+                    {/* ✅ Thẻ Điều chỉnh */}
+                    <SummaryCard label="Điều chỉnh" value={finalSummary.adjustmentAmount} icon={Scale} color="text-purple-600" bg="bg-white" />
+                    
+                    <SummaryCard label="Tổng thanh toán (-)" value={finalSummary.payment} icon={DollarSign} color="text-green-600" bg="bg-white" />
+                    
+                    <div className="col-span-2 md:col-span-1 lg:col-span-1 rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm flex flex-col justify-center">
+                        <div className="flex items-center gap-2 text-xs font-bold uppercase text-red-600 mb-1">
+                            <AlertTriangle className="h-4 w-4" /> Nợ phải thu
                         </div>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <ReconciliationStatus
-                        reconciliation={reconciliation}
-                        size="sm"
-                      />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
-                        {/* Export PDF */}
-                        <button
-                          onClick={() => handleExportPDF(reconciliation.id)}
-                          className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                          title="Xuất PDF"
+                        <div className="text-xl font-extrabold text-red-700 tracking-tight">
+                            {formatCurrency(finalSummary.closing)}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* FILTER BAR */}
+            <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+                <div className="flex flex-col md:flex-row gap-4">
+                    <div className="w-full md:w-[180px] relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Calendar className="h-4 w-4 text-gray-400 group-focus-within:text-blue-500" />
+                        </div>
+                        <input
+                            type="number"
+                            className="block w-full pl-10 pr-8 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="Năm"
+                            value={filters.year || ""}
+                            onChange={(e) => updateFilter('year', e.target.value ? Number(e.target.value) : undefined)}
+                        />
+                        {filters.year && (
+                            <button onClick={() => updateFilter('year', undefined)} className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-red-500">
+                                <XCircle className="h-4 w-4" />
+                            </button>
+                        )}
+                    </div>
+
+                    <div className="flex-1 relative group">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <Search className="h-4 w-4 text-gray-400 group-focus-within:text-blue-500" />
+                        </div>
+                        <input
+                            type="text"
+                            className="block w-full pl-10 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            placeholder="Tìm kiếm theo Mã, Tên, SĐT..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => refetch()} title="Tải lại" className="px-3">
+                            <RefreshCcw className="h-4 w-4 text-gray-600" />
+                        </Button>
+                        <Button variant="outline" onClick={handleResetFilters} className="border-dashed text-gray-500 hover:text-red-600 hover:border-red-200 px-4">
+                            <Filter className="h-4 w-4 mr-2" /> Xóa lọc
+                        </Button>
+                    </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-gray-100">
+                    <div className="relative">
+                        <Users className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                        <select
+                            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500 appearance-none"
+                            value={filters.type || ""}
+                            onChange={(e) => updateFilter('type', e.target.value || undefined)}
                         >
-                          <Download className="h-4 w-4" />
-                        </button>
+                            <option value="">👤 Tất cả đối tượng</option>
+                            <option value="customer">Khách hàng</option>
+                            <option value="supplier">Nhà cung cấp</option>
+                        </select>
+                    </div>
 
-                        {/* Send Email */}
-                        {reconciliation.status === "pending" && (
-                          <button
-                            onClick={() =>
-                              handleSendEmail(
-                                reconciliation.id,
-                                reconciliation.reconciliationCode
-                              )
-                            }
-                            className="rounded p-1 text-blue-600 hover:bg-blue-100 dark:text-blue-400 dark:hover:bg-blue-900/30"
-                            title="Gửi email"
-                          >
-                            <Mail className="h-4 w-4" />
-                          </button>
-                        )}
+                    <div className="relative">
+                        <UserCog className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                        <select
+                            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500 appearance-none"
+                            value={filters.assignedUserId || ""}
+                            onChange={(e) => updateFilter('assignedUserId', e.target.value ? Number(e.target.value) : undefined)}
+                        >
+                            <option value="">👮 Phụ trách: Tất cả</option>
+                            {employees?.map((emp: any) => (
+                                <option key={emp.id} value={emp.id}>{emp.fullName}</option>
+                            ))}
+                        </select>
+                    </div>
 
-                        {/* Confirm */}
-                        {reconciliation.status === "pending" && (
-                          <Can permission="finance.approve">
-                            <button
-                              onClick={() => handleConfirm(reconciliation.id)}
-                              className="rounded p-1 text-green-600 hover:bg-green-100 dark:text-green-400 dark:hover:bg-green-900/30"
-                              title="Xác nhận"
-                            >
-                              <CheckCircle className="h-4 w-4" />
-                            </button>
-                          </Can>
-                        )}
+                    {/* ✅ Lọc Tỉnh/Thành bằng Input Text (Tìm kiếm gần đúng) */}
+                    <div className="relative">
+                        <MapPin className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                        <input
+                            type="text"
+                            placeholder="📍 Nhập Tỉnh/Thành..."
+                            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                            value={provinceTerm}
+                            onChange={(e) => setProvinceTerm(e.target.value)}
+                        />
+                    </div>
 
-                        {/* Dispute */}
-                        {reconciliation.status === "pending" && (
-                          <Can permission="finance.approve">
-                            <button
-                              onClick={() => handleDispute(reconciliation.id)}
-                              className="rounded p-1 text-orange-600 hover:bg-orange-100 dark:text-orange-400 dark:hover:bg-orange-900/30"
-                              title="Tranh chấp"
-                            >
-                              <AlertTriangle className="h-4 w-4" />
-                            </button>
-                          </Can>
-                        )}
+                    <div className="relative">
+                        <div className="absolute left-3 top-2.5 h-2 w-2 rounded-full bg-gray-400" />
+                        <select
+                            className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500 appearance-none"
+                            value={filters.status || ""}
+                            onChange={(e) => updateFilter('status', e.target.value || undefined)}
+                        >
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="unpaid">🔴 Đang nợ</option>
+                            <option value="paid">🟢 Đã trả hết</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
 
-                        {/* Delete */}
-                        {reconciliation.status === "pending" && (
-                          <Can permission="finance.delete">
-                            <button
-                              onClick={() =>
-                                handleDelete(
-                                  reconciliation.id,
-                                  reconciliation.reconciliationCode
-                                )
-                              }
-                              className="rounded p-1 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-900/30"
-                              title="Xóa"
-                              disabled={deleteReconciliation.isPending}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </Can>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+            <DebtReconciliationTable data={tableData} isLoading={isLoadingList} />
+            
+            <DebtReconciliationModals 
+                isCreateOpen={isCreateModalOpen} 
+                closeCreate={() => setCreateModalOpen(false)} 
+            />
+
+            <Modal isOpen={isMaintenanceModalOpen} onClose={() => setMaintenanceModalOpen(false)} className="max-w-md p-0 rounded-xl" showCloseButton={true}>
+                <div className="bg-red-50 p-6 flex flex-col items-center text-center border-b border-red-100">
+                    <h3 className="text-lg font-bold text-red-900">Cảnh báo bảo trì!</h3>
+                    <p className="text-sm text-red-700 mt-2">Hệ thống sẽ tính toán lại toàn bộ lịch sử giao dịch từ đầu đến nay.</p>
+                </div>
+                <div className="p-6 space-y-4">
+                    <Button onClick={handleConfirmMaintenance} disabled={countdown > 0} className="w-full bg-red-600 hover:bg-red-700 text-white">
+                        {countdown > 0 ? `Vui lòng đợi ${countdown}s...` : "XÁC NHẬN CHẠY"}
+                    </Button>
+                </div>
+            </Modal>
+        </div>
+    );
+}
+
+function SummaryCard({ label, value, icon: Icon, color, bg }: any) {
+    return (
+        <div className={`rounded-xl border border-gray-200 p-4 shadow-sm flex flex-col justify-center ${bg}`}>
+            <p className="text-xs font-medium text-gray-500 flex items-center gap-1.5 uppercase tracking-wide">
+                <Icon className={`h-3.5 w-3.5 ${color}`} /> {label}
+            </p>
+            <p className={`mt-1.5 text-lg font-bold ${color}`}>
+                {formatCurrency(value)}
+            </p>
+        </div>
+    );
 }

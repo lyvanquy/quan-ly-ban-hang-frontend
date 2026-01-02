@@ -1,84 +1,222 @@
-import { BaseEntity } from "./common.types";
-import { Customer } from "./customer.types";
-import { User } from "./user.types";
+import type { User } from "./user.types"; 
+// Nếu bạn có type Customer/Supplier riêng thì import, không thì dùng any tạm thời
+// import type { Customer } from "./customer.types";
 
-export type ReconciliationType = "monthly" | "quarterly" | "yearly";
-export type ReconciliationStatusType = "pending" | "confirmed" | "disputed";
+// =============================================================================
+// 1. ENUMS & CONSTANTS
+// =============================================================================
 
-export interface DebtReconciliation extends BaseEntity {
-  reconciliationCode: string;
-  reconciliationType: ReconciliationType;
-  period: string; // YYYYMM, YYYYQX, YYYY
-  customerId?: number;
-  customer?: Customer;
-  supplierId?: number;
-  supplier?: any; // Supplier type
-  openingBalance: number;
-  transactionsAmount: number;
-  paymentAmount: number;
-  closingBalance: number;
-  discrepancyAmount: number;
-  discrepancyReason?: string;
-  status: ReconciliationStatusType;
-  reconciliationDate: string;
-  confirmedByName?: string;
-  confirmedByEmail?: string;
-  confirmedAt?: string;
-  attachmentUrl?: string;
+export type ReconciliationStatus = "paid" | "unpaid";
+export type DebtType = 'customer' | 'supplier';
+
+// =============================================================================
+// 2. ENTITIES (Dữ liệu hiển thị lên UI)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 2.1. LIST ITEM (Dùng cho bảng Danh sách)
+// -----------------------------------------------------------------------------
+export interface DebtListItem {
+  // ✅ UPDATE: id có thể là string (virtual-ID) nếu chưa có DebtPeriod
+  id: number | string;      
+  
+  type: DebtType;  // 'customer' | 'supplier'
+  objId: number;   // ID gốc của Customer hoặc Supplier
+  
+  code: string;    // Mã KH/NCC
+  name: string;    // Tên hiển thị
+  phone?: string;
+  avatar?: string;
+  location?: string | null;
+  
+  assignedUser?: User; 
+
+  periodName: string;         // "2026"
+  
+  // Số liệu tài chính
+  openingBalance: number;     // Đầu kỳ
+  increasingAmount: number;   // Tăng (Mua hàng)
+  
+  // ✅ UPDATE: Thêm 2 trường mới cho cột Trả hàng & Điều chỉnh
+  returnAmount?: number;      // Trả hàng (-)
+  adjustmentAmount?: number;  // Điều chỉnh (+/-)
+
+  decreasingAmount: number;   // Giảm (Thanh toán)
+  closingBalance: number;     // Cuối kỳ
+  
+  status: ReconciliationStatus;
   notes?: string;
-  approvedBy?: number;
-  approver?: User;
-  approvedAt?: string;
-  createdBy: number;
-  creator?: User;
+  updatedAt: string;
 }
 
-// Create Debt Reconciliation DTO
-export interface CreateDebtReconciliationDto {
-  reconciliationType: ReconciliationType;
-  period: string;
-  customerId?: number;
-  supplierId?: number;
-  reconciliationDate: string;
-  notes?: string;
+// -----------------------------------------------------------------------------
+// 2.2. DETAIL PAGE DTO (Dùng cho trang Chi tiết)
+// -----------------------------------------------------------------------------
+
+export interface ProductHistoryItem {
+    orderId: number;
+    orderCode: string;
+    date: string;       
+    productId: number;
+    productName: string;
+    sku: string;
+    quantity: number;
+    price: number;
 }
 
-// Update Debt Reconciliation DTO
-export interface UpdateDebtReconciliationDto {
-  discrepancyReason?: string;
-  notes?: string;
+// ✅ UPDATE: Type cho các chứng từ khác
+export interface ReturnHistoryItem {
+    id: number;
+    code: string;
+    date: string;
+    amount: number;
+    note?: string;
 }
 
-// Confirm Reconciliation DTO
-export interface ConfirmReconciliationDto {
-  confirmedByName: string;
-  confirmedByEmail: string;
-  notes?: string;
+export interface AdjustmentHistoryItem {
+    id: number;
+    code: string;
+    date: string;
+    amount: number;
+    type: 'increase' | 'decrease';
+    reason?: string;
 }
 
-// Dispute Reconciliation DTO
-export interface DisputeReconciliationDto {
-  discrepancyReason: string;
-  notes?: string;
+export interface DebtDetailDTO {
+    periodName: string;
+    hasData: boolean;   
+    
+    info: {
+        id: number;     
+        type: DebtType;
+        code: string;
+        name: string;
+        phone?: string;
+        email?: string;
+        avatar?: string;
+        assignedUser?: User;
+
+        // Địa chỉ: Supplier thường chỉ có address string, Customer có thêm province/district
+        address?: string;
+        province?: string;
+        district?: string;
+    };
+
+    financials: {
+        opening: number;
+        increase: number;
+        payment: number;  
+        
+        // ✅ UPDATE: Thêm trường chi tiết tài chính
+        returnAmount?: number;
+        adjustmentAmount?: number;
+
+        closing: number;
+        status: ReconciliationStatus;
+    };
+
+    history: {
+        orders: any[];          
+        payments: any[];        
+        products: ProductHistoryItem[]; 
+        
+        // ✅ UPDATE: Thêm lịch sử trả hàng & điều chỉnh
+        returns?: ReturnHistoryItem[];
+        adjustments?: AdjustmentHistoryItem[];
+    };
 }
 
-// Debt Reconciliation Filters
-export interface DebtReconciliationFilters {
-  reconciliationType?: ReconciliationType | ReconciliationType[];
-  customerId?: number;
-  supplierId?: number;
-  status?: ReconciliationStatusType | ReconciliationStatusType[];
-  period?: string;
-  fromDate?: string;
-  toDate?: string;
+// =============================================================================
+// 3. API PARAMS & PAYLOADS
+// =============================================================================
+
+export interface DebtReconciliationParams {
+  page?: number;
+  limit?: number;
   search?: string;
+  status?: ReconciliationStatus;
+  year?: number; 
+  
+  assignedUserId?: number;         
+  province?: string;               
+  type?: DebtType; 
 }
 
-// Debt Reconciliation Statistics
-export interface DebtReconciliationStatistics {
-  totalReconciliations: number;
-  pendingReconciliations: number;
-  confirmedReconciliations: number;
-  disputedReconciliations: number;
-  totalDiscrepancy: number;
+export interface DebtSummary {
+  opening: number;
+  increase: number;
+  payment: number;
+  closing: number;
+  // Có thể thêm return/adjust vào summary nếu backend tính toán
+  returnAmount?: number;
+  adjustmentAmount?: number;
+}
+
+export interface DebtListResponse {
+  data: DebtListItem[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    summary?: DebtSummary; 
+  }
+}
+
+// Payload cho các hàm Sync (Snap & Full)
+export interface SyncDebtPayload {
+  customerId?: number;
+  supplierId?: number;
+  year?: number; 
+  notes?: string;
+  assignedUserId?: number; 
+}
+
+export interface SyncBatchDto {
+  year: number;
+}
+
+// Payload gửi Email
+export interface SendDebtNoticePayload {
+  type: DebtType;     
+  year?: number;      
+  message?: string;
+  customEmail?: string; 
+}
+
+export interface BackgroundJobResponse {
+  success: boolean;
+  message: string;
+  background: boolean;
+  jobType?: string;
+}
+
+// =============================================================================
+// 4. INTEGRITY CHECK (Kiểm tra sai lệch)
+// =============================================================================
+
+export type DiscrepancyType = 'INTERNAL_MATH_ERROR' | 'CROSS_PERIOD_ERROR' | 'MISSING_DATA';
+export type IntegritySeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM';
+
+export interface Discrepancy {
+  type: DiscrepancyType;
+  id: number;           
+  typeObj: DebtType;    
+  name: string;         
+  reason: string;
+  details: string;
+  severity: IntegritySeverity;
+}
+
+export interface IntegrityData {
+  year: number;
+  totalChecked: number;
+  discrepanciesCount: number;
+  discrepancies: Discrepancy[];
+}
+
+export interface IntegrityResult {
+  success: boolean;
+  message: string;
+  data: IntegrityData;
 }

@@ -67,7 +67,7 @@ export function TransactionItems({
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         <Table>
           <TableHeader>
             <TableRow>
@@ -117,7 +117,7 @@ export function TransactionItems({
               const product = getProduct(item);
               return (
                 <TransactionItemRow
-                  key={index}
+                  key={`${item.productId}-${index}`}
                   item={item}
                   index={index}
                   product={product}

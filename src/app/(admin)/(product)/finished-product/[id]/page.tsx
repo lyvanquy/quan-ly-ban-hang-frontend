@@ -20,7 +20,7 @@ import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { InventoryTable } from "@/components/inventory/InventoryTable";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Product, StockTransaction, Bom, ProductionOrder, SalesOrder, Promotion, Inventory, InventoryByProductResponse } from "@/types";
-import { ArrowLeft, Boxes, DollarSign, Edit, FileText, Trash2, Zap } from "lucide-react";
+import { ArrowLeft, Boxes, DollarSign, Edit, FileText, Trash2, Zap, CheckCircle, ShoppingCart, TrendingUp, TrendingDown } from "lucide-react";
 import Button from "@/components/ui/button/Button";
 
 export default function ProductDetailPage() {
@@ -86,9 +86,9 @@ export default function ProductDetailPage() {
     try {
       await deleteProduct.mutateAsync(productId);
       setIsDeleteConfirmOpen(false);
-      router.push("/material");
+      router.push("/finished-product");
     } catch (error) {
-      console.error("Xóa nguyên liệu thất bại:", error);
+      console.error("Xóa thành phẩm thất bại:", error);
       setIsDeleteConfirmOpen(false);
     }
   };
@@ -152,7 +152,7 @@ export default function ProductDetailPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Chi tiết nguyên liệu</h1>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Chi tiết thành phẩm</h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {product.productName} ({product.sku})
           </p>
@@ -171,7 +171,7 @@ export default function ProductDetailPage() {
 
           {/* Edit Button */}
           <Can permission="update_product">
-            <Link href={`/products/${productId}/edit`}>
+            <Link href={`/finished-product/${productId}/edit`}>
               <button className="inline-flex items-center gap-2 rounded-lg bg-yellow-600 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
                 <Edit className="h-4 w-4" />
                 Chỉnh sửa
@@ -248,8 +248,8 @@ export default function ProductDetailPage() {
         </div>
       </div>
 
-      {/* Dashboard Summary Cards - 4 Key Metrics */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      {/* Dashboard Summary Cards - 5 Key Metrics for Finished Product */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
         {/* Total Stock Card */}
         <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center justify-between">
@@ -282,59 +282,118 @@ export default function ProductDetailPage() {
           </div>
         </div>
 
-        {/* Last Purchase Price Card */}
+        {/* Available Stock Card - NEW */}
         <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Giá vốn gần nhất</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Có sẵn bán</p>
               <p className="mt-2 text-2xl font-bold text-green-600 dark:text-green-400">
-                {product.purchasePrice ? formatCurrency(product.purchasePrice) : 'N/A'}
+                {inventoryLoading ? '...' : inventory?.summary.totalAvailable || 0}
               </p>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-                Chi phí mua
+                Sẵn sàng bán cho khách
               </p>
             </div>
             <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-              <DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />
+              <CheckCircle className="h-6 w-6 text-green-600 dark:text-green-400" />
             </div>
           </div>
         </div>
 
-        {/* On Order Card */}
+        {/* Reserved for Sales Card - CHANGED */}
         <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Đang đặt hàng</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Đang giữ cho bán hàng</p>
               <p className="mt-2 text-2xl font-bold text-orange-600 dark:text-orange-400">
-                {inventoryLoading ? '...' : inventory?.summary.onOrderQuantity || 0}
-              </p>
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-                Sắp nhập kho
-              </p>
-            </div>
-            <div className="rounded-full bg-orange-100 p-3 dark:bg-orange-900/30">
-              <FileText className="h-6 w-6 text-orange-600 dark:text-orange-400" />
-            </div>
-          </div>
-        </div>
-
-        {/* Reserved Card */}
-        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-600 dark:text-gray-400">Đang giữ cho SX</p>
-              <p className="mt-2 text-2xl font-bold text-purple-600 dark:text-purple-400">
                 {inventoryLoading ? '...' : inventory?.summary.totalReserved || 0}
               </p>
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
-                Chờ lệnh SX
+                Đã bán, chờ giao hàng
               </p>
             </div>
-            <div className="rounded-full bg-purple-100 p-3 dark:bg-purple-900/30">
-              <Zap className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+            <div className="rounded-full bg-orange-100 p-3 dark:bg-orange-900/30">
+              <ShoppingCart className="h-6 w-6 text-orange-600 dark:text-orange-400" />
             </div>
           </div>
         </div>
+
+        {/* Selling Price Card - NEW */}
+        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Giá bán lẻ</p>
+              <p className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                {product.sellingPriceRetail ? formatCurrency(product.sellingPriceRetail) : 'N/A'}
+              </p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
+                Giá bán lẻ
+              </p>
+            </div>
+            <div className="rounded-full bg-emerald-100 p-3 dark:bg-emerald-900/30">
+              <DollarSign className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+            </div>
+          </div>
+        </div>
+
+        {/* Cost Price Card */}
+        <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-gray-600 dark:text-gray-400">Giá vốn</p>
+              <p className="mt-2 text-2xl font-bold text-gray-700 dark:text-gray-300">
+                {product.purchasePrice ? formatCurrency(product.purchasePrice) : 'N/A'}
+              </p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
+                Chi phí từ nhà thầu
+              </p>
+            </div>
+            <div className="rounded-full bg-gray-100 p-3 dark:bg-gray-800">
+              <TrendingDown className="h-6 w-6 text-gray-600 dark:text-gray-400" />
+            </div>
+          </div>
+        </div>
+
+        {/* Profit Margin Card - OPTIONAL */}
+        {product.sellingPriceRetail && product.purchasePrice ? (
+          <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Lợi nhuận dự kiến</p>
+                {(() => {
+                  const profitMargin = ((product.sellingPriceRetail - product.purchasePrice) / product.purchasePrice) * 100;
+                  return (
+                    <>
+                      <p className={`mt-2 text-2xl font-bold ${profitMargin >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-600 dark:text-red-400'}`}>
+                        {profitMargin.toFixed(1)}%
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
+                        {profitMargin >= 0 ? 'Lợi nhuận' : 'Lỗ'}
+                      </p>
+                    </>
+                  );
+                })()}
+              </div>
+              <div className={`rounded-full p-3 ${
+                (() => {
+                  const profitMargin = ((product.sellingPriceRetail - product.purchasePrice) / product.purchasePrice) * 100;
+                  return profitMargin >= 0 
+                    ? 'bg-teal-100 dark:bg-teal-900/30'
+                    : 'bg-red-100 dark:bg-red-900/30';
+                })()
+              }`}>
+                <TrendingUp className={`h-6 w-6 ${
+                  (() => {
+                    const profitMargin = ((product.sellingPriceRetail - product.purchasePrice) / product.purchasePrice) * 100;
+                    return profitMargin >= 0
+                      ? 'text-teal-600 dark:text-teal-400'
+                      : 'text-red-600 dark:text-red-400';
+                  })()
+                }`} />
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">

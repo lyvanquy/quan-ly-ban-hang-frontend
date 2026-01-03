@@ -6,9 +6,9 @@ import Link from "next/link";
 import {
   useRole,
   useRolePermissions,
-  usePermissions,
   useAssignPermissions,
-} from "@/hooks/api/useRoles";
+  useApiPermissions
+} from "@/hooks";
 import Button from "@/components/ui/button/Button";
 import { ArrowLeft, Check } from "lucide-react";
 import { ApiResponse, Permission, Role } from "@/types";
@@ -20,7 +20,7 @@ export default function RolePermissionsPage() {
 
   const { data: roleDataWrapper, isLoading: roleLoading } = useRole(roleId);
   const { data: permissionsDataWrapper, isLoading: permissionsLoading } = useRolePermissions(roleId);
-  const { data: allPermissionsData, isLoading: allPermissionsLoading } = usePermissions();
+  const { data: allPermissionsData, isLoading: allPermissionsLoading } = useApiPermissions();
   const assignMutation = useAssignPermissions(roleId);
 
   const [selectedPermissions, setSelectedPermissions] = useState<Set<number>>(new Set());

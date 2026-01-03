@@ -17,3 +17,9 @@ export interface Supplier extends BaseEntity {
   createdBy?: number;
   updatedBy?: number;
 }
+
+export interface SupplierCards {
+  totalSuppliers: number;
+  activeSuppliers: number;
+  totalDebt: number;
+}

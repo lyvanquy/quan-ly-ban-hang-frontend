@@ -19,6 +19,7 @@ import { Product, ProductType } from "@/types";
 import Badge from "@/components/ui/badge/Badge";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { formatCurrency } from "@/lib/utils";
 import { ChevronUp, ChevronDown, ChevronsUpDown, Eye, Edit, Delete, DeleteIcon, Trash2, AlertCircle, MoreVertical, Printer, CheckCircle, XCircle, Edit2 } from "lucide-react";
 import { getImagePath } from "@/lib/utils";
@@ -48,8 +49,6 @@ interface ProductTableProps {
   data: Product[];
   name?: string;
   urlProduct?: string;
-  priceName?: string;
-  priceKey?: keyof Product;
   isLoading?: boolean;
   onDelete?: (product: Product) => void;
   onSelectionChange?: (selectedIds: number[]) => void;
@@ -60,8 +59,6 @@ interface ProductTableProps {
 export function ProductTable({
   data,
   name,
-  priceName,
-  priceKey,
   urlProduct,
   isLoading = false,
   onDelete,
@@ -74,6 +71,13 @@ export function ProductTable({
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  
+  // Status confirmation dialog state
+  const [isStatusConfirmOpen, setIsStatusConfirmOpen] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{
+    product: Product;
+    newStatus: "active" | "inactive" | "discontinued";
+  } | null>(null);
   
   const toggleStatus = useToggleProductStatus();
 
@@ -98,17 +102,7 @@ export function ProductTable({
     };
     return labels[type];
   };
-
-  const getTypeBadgeColor = (type: ProductType): BadgeColor => {
-    const colors: Record<ProductType, BadgeColor> = {
-      raw_material: "blue",
-      packaging: "yellow",
-      finished_product: "green",
-      goods: "purple",
-    };
-    return colors[type];
-  };
-
+  
   const getPackagingTypeLabel = (type?: string) => {
     const labels: Record<string, string> = {
       bottle: "Chai/Lọ",
@@ -209,15 +203,29 @@ export function ProductTable({
 
   const handleToggleStatus = (product: Product) => {
     const newStatus = product.status === "active" ? "inactive" : "active";
-    toggleStatus.mutate(product.id, {
+    setPendingStatusChange({ product, newStatus });
+    setIsStatusConfirmOpen(true);
+    setOpenDropdownId(null);
+  };
+
+  const handleConfirmStatusChange = async () => {
+    if (!pendingStatusChange) return;
+    
+    toggleStatus.mutate({ id: pendingStatusChange.product.id, newStatus: pendingStatusChange.newStatus }, {
       onSuccess: () => {
-        onStatusChange?.(product.id, newStatus);
-        setOpenDropdownId(null);
+        onStatusChange?.(pendingStatusChange.product.id, pendingStatusChange.newStatus);
+        setIsStatusConfirmOpen(false);
+        setPendingStatusChange(null);
       },
       onError: (error: any) => {
         toast.error(error?.message || "Lỗi khi cập nhật trạng thái");
       },
     });
+  };
+
+  const handleCloseStatusConfirm = () => {
+    setIsStatusConfirmOpen(false);
+    setPendingStatusChange(null);
   };
 
   // Define columns
@@ -376,8 +384,8 @@ export function ProductTable({
       }),
 
       // Price column
-      columnHelper.accessor(priceKey!, {
-        header: priceName || 'Giá bán',
+      columnHelper.accessor("purchasePrice", {
+        header: "Giá nhập",
         cell: (info) => {
           const price = info.getValue();
           return price ? (
@@ -390,6 +398,81 @@ export function ProductTable({
         },
         size: 120,
       }),
+
+      // Retail Price column (only for finished_product & goods)
+      ...(data.length > 0 && data.some(p => p.productType === "finished_product" || p.productType === "goods")
+        ? [
+            columnHelper.accessor("sellingPriceRetail", {
+              id: "sellingPriceRetail",
+              header: "Giá bán",
+              cell: (info) => {
+                // Only show for finished_product & goods
+                if (info.row.original.productType !== "finished_product" && info.row.original.productType !== "goods") {
+                  return <span className="text-gray-400">—</span>;
+                }
+                const price = info.getValue();
+                return price ? (
+                  <span className="font-semibold text-blue-600 dark:text-blue-400">
+                    {formatCurrency(price as number)}
+                  </span>
+                ) : (
+                  <span className="text-gray-400">—</span>
+                );
+              },
+              size: 120,
+            }),
+          ]
+        : []),
+
+      // // Wholesale Price column (only for finished_product & goods)
+      // ...(data.length > 0 && data.some(p => p.productType === "finished_product" || p.productType === "goods")
+      //   ? [
+      //       columnHelper.accessor("sellingPriceWholesale", {
+      //         id: "sellingPriceWholesale",
+      //         header: "Giá sỉ",
+      //         cell: (info) => {
+      //           // Only show for finished_product & goods
+      //           if (info.row.original.productType !== "finished_product" && info.row.original.productType !== "goods") {
+      //             return <span className="text-gray-400">—</span>;
+      //           }
+      //           const price = info.getValue();
+      //           return price ? (
+      //             <span className="font-semibold text-purple-600 dark:text-purple-400">
+      //               {formatCurrency(price as number)}
+      //             </span>
+      //           ) : (
+      //             <span className="text-gray-400">—</span>
+      //           );
+      //         },
+      //         size: 120,
+      //       }),
+      //     ]
+      //   : []),
+
+      // // VIP Price column (only for finished_product & goods)
+      // ...(data.length > 0 && data.some(p => p.productType === "finished_product" || p.productType === "goods")
+      //   ? [
+      //       columnHelper.accessor("sellingPriceVip", {
+      //         id: "sellingPriceVip",
+      //         header: "Giá VIP",
+      //         cell: (info) => {
+      //           // Only show for finished_product & goods
+      //           if (info.row.original.productType !== "finished_product" && info.row.original.productType !== "goods") {
+      //             return <span className="text-gray-400">—</span>;
+      //           }
+      //           const price = info.getValue();
+      //           return price ? (
+      //             <span className="font-semibold text-orange-600 dark:text-orange-400">
+      //               {formatCurrency(price as number)}
+      //             </span>
+      //           ) : (
+      //             <span className="text-gray-400">—</span>
+      //           );
+      //         },
+      //         size: 120,
+      //       }),
+      //     ]
+      //   : []),
 
       // Min Stock column
       columnHelper.accessor("minStockLevel", {
@@ -443,11 +526,11 @@ export function ProductTable({
         id: "actions",
         header: "Thao tác",
         cell: ({ row }) => (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             {/* Quick View Link */}
             <Link
               href={`/${urlProduct}/${row.original.id}`}
-              className="text-blue-600 hover:text-blue-700 dark:text-blue-400"
+              className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
               title="Xem chi tiết"
             >
               <Eye className="h-4 w-4" />
@@ -461,7 +544,7 @@ export function ProductTable({
                     openDropdownId === row.original.id ? null : row.original.id
                   )
                 }
-                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                 title="Thêm thao tác"
               >
                 <MoreVertical className="h-4 w-4" />
@@ -660,6 +743,23 @@ export function ProductTable({
           </table>
         </div>
       </div>
+
+      {/* Status Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isStatusConfirmOpen}
+        onClose={handleCloseStatusConfirm}
+        onConfirm={handleConfirmStatusChange}
+        title={`${pendingStatusChange?.newStatus === "active" ? "Kích hoạt" : "Tạm ngưng"} sản phẩm`}
+        message={
+          pendingStatusChange?.newStatus === "active"
+            ? `Bạn có chắc chắn muốn kích hoạt sản phẩm "${pendingStatusChange.product.productName}"?`
+            : `Bạn có chắc chắn muốn tạm ngưng sản phẩm "${pendingStatusChange?.product.productName}"?`
+        }
+        confirmText={pendingStatusChange?.newStatus === "active" ? "Kích hoạt" : "Tạm ngưng"}
+        cancelText="Hủy"
+        variant={pendingStatusChange?.newStatus === "active" ? "info" : "warning"}
+        isLoading={toggleStatus.isPending}
+      />
     </div>
   );
 }

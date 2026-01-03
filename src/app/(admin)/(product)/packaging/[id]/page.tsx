@@ -13,14 +13,16 @@ import {
   useProductionOrders,
   useSalesOrders,
   usePromotions,
+  useToggleProductStatus,
 } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Badge from "@/components/ui/badge/Badge";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import { RestockModal, AdjustMinStockLevelModal } from "@/components/material";
 import { InventoryTable } from "@/components/inventory/InventoryTable";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Product, StockTransaction, Bom, ProductionOrder, SalesOrder, Promotion, Inventory, InventoryByProductResponse } from "@/types";
-import { ArrowLeft, Boxes, DollarSign, Edit, FileText, Trash2, Zap } from "lucide-react";
+import { ArrowLeft, Boxes, DollarSign, Edit, FileText, Trash2, Zap, ShoppingCart, Settings } from "lucide-react";
 import Button from "@/components/ui/button/Button";
 
 export default function ProductDetailPage() {
@@ -29,6 +31,8 @@ export default function ProductDetailPage() {
   const productId = Number(params.id);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = React.useState(false);
   const [isDiscontinueConfirmOpen, setIsDiscontinueConfirmOpen] = React.useState(false);
+  const [isRestockModalOpen, setIsRestockModalOpen] = React.useState(false);
+  const [isAdjustMinStockOpen, setIsAdjustMinStockOpen] = React.useState(false);
 
   const { data: productWrapper, isLoading, error } = useProduct(productId);
   const product = productWrapper?.data as unknown as Product;
@@ -77,6 +81,7 @@ export default function ProductDetailPage() {
   );
   
   const deleteProduct = useDeleteProduct();
+  const toggleStatus = useToggleProductStatus();
 
   const handleDeleteClick = () => {
     setIsDeleteConfirmOpen(true);
@@ -86,9 +91,9 @@ export default function ProductDetailPage() {
     try {
       await deleteProduct.mutateAsync(productId);
       setIsDeleteConfirmOpen(false);
-      router.push("/material");
+      router.push("/packaging");
     } catch (error) {
-      console.error("Xóa nguyên liệu thất bại:", error);
+      console.error("Xóa bao bì thất bại:", error);
       setIsDeleteConfirmOpen(false);
     }
   };
@@ -99,10 +104,11 @@ export default function ProductDetailPage() {
 
   const handleConfirmDiscontinue = async () => {
     try {
-      // TODO: Call API to update product status to 'discontinued'
-      console.log('Discontinue product:', productId);
+      await toggleStatus.mutateAsync({
+        id: productId,
+        newStatus: "discontinued",
+      });
       setIsDiscontinueConfirmOpen(false);
-      // Optionally refresh the page after successful update
     } catch (error) {
       console.error("Ngừng kinh doanh sản phẩm thất bại:", error);
       setIsDiscontinueConfirmOpen(false);
@@ -168,6 +174,26 @@ export default function ProductDetailPage() {
             <ArrowLeft className="h-5 w-5" /> 
             Quay lại
           </Button>
+
+          {/* Restock Button */}
+          <Can permission="create_purchase_order">
+            <button
+              onClick={() => setIsRestockModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Đặt mua
+            </button>
+          </Can>
+
+          {/* Adjust Min Stock Level Button */}
+          <button
+            onClick={() => setIsAdjustMinStockOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+          >
+            <Settings className="h-4 w-4" />
+            Định mức
+          </button>
 
           {/* Edit Button */}
           <Can permission="update_product">
@@ -1394,17 +1420,34 @@ export default function ProductDetailPage() {
       />
 
       {/* Discontinue Confirmation Dialog */}
-        <ConfirmDialog
-          isOpen={isDiscontinueConfirmOpen}
-          onClose={() => setIsDiscontinueConfirmOpen(false)}
-          onConfirm={handleConfirmDiscontinue}
-          title="Ngừng kinh doanh"
-          message={`Bạn có chắc chắn muốn ngừng kinh doanh sản phẩm "${product?.productName}"? Sản phẩm sẽ không còn được sử dụng trong hệ thống.`}
-          confirmText="Ngừng"
-          cancelText="Hủy"
-          variant="warning"
-          isLoading={false}
-        />
+      <ConfirmDialog
+        isOpen={isDiscontinueConfirmOpen}
+        onClose={() => setIsDiscontinueConfirmOpen(false)}
+        onConfirm={handleConfirmDiscontinue}
+        title="Ngừng kinh doanh"
+        message={`Bạn có chắc chắn muốn ngừng kinh doanh sản phẩm "${product?.productName}"? Sản phẩm sẽ không còn được sử dụng trong hệ thống.`}
+        confirmText="Ngừng"
+        cancelText="Hủy"
+        variant="warning"
+        isLoading={toggleStatus.isPending}
+      />
+
+      {/* Restock Modal */}
+      <RestockModal
+        isOpen={isRestockModalOpen}
+        onClose={() => setIsRestockModalOpen(false)}
+        product={product}
+      />
+
+      {/* Adjust Min Stock Level Modal */}
+      <AdjustMinStockLevelModal
+        isOpen={isAdjustMinStockOpen}
+        onClose={() => setIsAdjustMinStockOpen(false)}
+        product={product}
+        onSuccess={() => {
+          // Refresh product data if needed
+        }}
+      />
     </div>
   );
 }

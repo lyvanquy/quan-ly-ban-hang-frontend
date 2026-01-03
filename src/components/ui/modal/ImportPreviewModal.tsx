@@ -18,6 +18,8 @@ interface ImportPreviewModalProps {
   errors: ImportError[];
   duplicates: Array<{ row: number; sku: string }>;
   isLoading?: boolean;
+  itemName?: string; // "bao bì", "nhà cung cấp", etc.
+  itemLabel?: string; // "SKU", "Mã NCC", etc.
 }
 
 export default function ImportPreviewModal({
@@ -30,6 +32,8 @@ export default function ImportPreviewModal({
   errors,
   duplicates,
   isLoading = false,
+  itemName = "sản phẩm",
+  itemLabel = "SKU",
 }: ImportPreviewModalProps) {
   if (!isOpen) return null;
 
@@ -121,7 +125,7 @@ export default function ImportPreviewModal({
             {duplicates.length > 0 && (
               <div className="mb-4">
                 <p className="mb-2 text-sm font-medium text-yellow-700 dark:text-yellow-400">
-                  Bao bì trùng lặp với dữ liệu hiện có ({duplicates.length}):
+                  {itemName.charAt(0).toUpperCase() + itemName.slice(1)} trùng lặp với dữ liệu hiện có ({duplicates.length}):
                 </p>
                 <div className="max-h-32 overflow-y-auto rounded-lg border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-900/30 dark:bg-yellow-900/10">
                   {duplicates.map((item, idx) => (
@@ -150,7 +154,7 @@ export default function ImportPreviewModal({
                       className="mb-2 text-sm text-red-700 dark:text-red-400"
                     >
                       <span className="block">
-                        <span className="font-semibold">Dòng {error.row} (SKU: {error.sku}):</span>{" "}
+                        <span className="font-semibold">Dòng {error.row} ({itemLabel}: {error.sku}):</span>{" "}
                         {error.message}
                       </span>
                     </div>
@@ -178,7 +182,7 @@ export default function ImportPreviewModal({
             isLoading={isLoading}
             disabled={validCount === 0}
           >
-            Nhập {validCount} bao bì
+            Nhập {validCount} {itemName}
           </Button>
         </div>
       </div>

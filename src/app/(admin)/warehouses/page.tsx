@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useWarehouses, useDeleteWarehouse, useWarehouseCards } from "@/hooks/api";
+import { useWarehouses, useDeleteWarehouse } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import {
   Table,
@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table";
 import Badge, { type BadgeColor } from "@/components/ui/badge/Badge";
 import { WarehouseType, StatusCommon, ApiResponse, Warehouse, WarehouseCards } from "@/types";
-import { Calendar, CheckCircle, Edit, Eye, Package, Plus, Trash2, TrendingUp, Search, Box } from "lucide-react";
+import { Calendar, CheckCircle, Edit, Eye, Package, Plus, Trash2, TrendingUp, Search, Box, X, RotateCcw } from "lucide-react";
 import { useDebounce } from "@/hooks";
 import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
@@ -45,13 +45,11 @@ export default function WarehousesPage() {
     ...(typeFilter !== "all" && { warehouseType: typeFilter }),
     ...(statusFilter !== 'all' && { status: statusFilter }),
   });
-  const response = data as unknown as ApiResponse<Warehouse[]>;
-
-  const { data: warehouseCardsWrapper, isLoading: statsLoading } = useWarehouseCards();
-  const warehouseCards = warehouseCardsWrapper as unknown as WarehouseCards;
+  const response = data as unknown as ApiResponse<Warehouse[]> & { cards: WarehouseCards };
 
   const warehouses = response?.data || [];
   const paginationMeta = response?.meta;
+  const warehouseCards = response?.cards || null;
 
   useEffect(() => {
     setPage(1);
@@ -81,6 +79,17 @@ export default function WarehousesPage() {
       setDeletingWarehouse(null);
     }
   }
+
+  // Kiểm tra có bộ lọc nào đang hoạt động
+  const hasActiveFilters = searchTerm || typeFilter !== "all" || statusFilter !== "all";
+
+  // Xóa tất cả bộ lọc
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setTypeFilter("all");
+    setStatusFilter("all");
+    setPage(1);
+  };
 
   // Warehouse type labels
   const getTypeLabel = (type: WarehouseType) => {
@@ -128,7 +137,7 @@ export default function WarehousesPage() {
         </div>
 
         <Can permission="create_warehouse">
-            <Button variant="primary" size="ssm" onClick={() => router.push('/warehouses/create')}>
+            <Button variant="primary" size="ssmm" onClick={() => router.push('/warehouses/create')}>
                 <Plus className="mr-2 h-5 w-5" />
                 Thêm kho mới
             </Button>
@@ -140,7 +149,7 @@ export default function WarehousesPage() {
         {/* Total Warehouses Card */}
         <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
           <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-          {statsLoading ? (
+          {isLoading ? (
             <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
           ) : (
             <>
@@ -172,7 +181,7 @@ export default function WarehousesPage() {
         {/* Active Warehouses Card */}
         <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-green-950">
           <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
-          {statsLoading ? (
+          {isLoading ? (
             <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
           ) : (
             <>
@@ -204,7 +213,7 @@ export default function WarehousesPage() {
         {/* Created This Month Card */}
         <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-yellow-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-yellow-950">
           <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-500/10 rounded-full blur-3xl -z-0" />
-          {statsLoading ? (
+          {isLoading ? (
             <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
           ) : (
             <>
@@ -236,7 +245,7 @@ export default function WarehousesPage() {
         {/* Total Inventory Value Card */}
         <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-purple-950">
           <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
-          {statsLoading ? (
+          {isLoading ? (
             <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
           ) : (
             <>
@@ -358,10 +367,63 @@ export default function WarehousesPage() {
                 </select>
             </div>
         </div>
+
+        {/* Active Filters */}
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 mt-5">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Bộ lọc:
+            </span>
+
+            {searchTerm && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
+                🔍 "{searchTerm}"
+                <button
+                  onClick={() => setSearchTerm("")}
+                  className="hover:text-blue-900 dark:hover:text-blue-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {typeFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-sm text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
+                Loại kho: {getTypeLabel(typeFilter)}
+                <button
+                  onClick={() => setTypeFilter("all")}
+                  className="hover:text-purple-900 dark:hover:text-purple-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
+                Trạng thái: {statusFilter === "active" ? "Hoạt động" : "Ngưng hoạt động"}
+                <button
+                  onClick={() => setStatusFilter("all")}
+                  className="hover:text-yellow-900 dark:hover:text-yellow-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Xóa tất cả
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         {isLoading ? (
           <div className="flex h-64 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
@@ -373,7 +435,7 @@ export default function WarehousesPage() {
           </div>
         ) : (
           <Table>
-            <TableHeader>
+            <TableHeader className="border-b-1 border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
               <TableRow>
                 <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Mã kho
@@ -404,7 +466,7 @@ export default function WarehousesPage() {
                   <TableCell className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
                     {warehouse.warehouseCode}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                  <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
                     <Link
                       href={`/warehouses/${warehouse.id}`}
                       className="font-medium hover:text-blue-600 dark:hover:text-blue-400"
@@ -412,7 +474,7 @@ export default function WarehousesPage() {
                       {warehouse.warehouseName}
                     </Link>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-4 text-sm">
+                  <TableCell className="px-6 py-4 text-sm">
                     <Badge color={getTypeBadgeColor(warehouse.warehouseType)}>
                       {getTypeLabel(warehouse.warehouseType)}
                     </Badge>
@@ -441,7 +503,7 @@ export default function WarehousesPage() {
                       <span className="text-gray-400">—</span>
                     )}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-4 text-sm">
+                  <TableCell className="px-6 py-4 text-sm">
                     <Badge color={warehouse.status === "active" ? "green" : "gray"}>
                       {warehouse.status === "active" ? "Hoạt động" : "Ngưng"}
                     </Badge>
@@ -485,45 +547,45 @@ export default function WarehousesPage() {
       </div>
 
       {/* Pagination */}
-        {paginationMeta && paginationMeta.total > 0 && (
-            <div className="mt-6 flex items-center justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-            <div className="text-sm text-gray-700 dark:text-gray-300">
-                Hiển thị{" "}
-                <span className="font-medium">
-                {(paginationMeta.page - 1) * paginationMeta.limit + 1}
-                </span>{" "}
-                đến{" "}
-                <span className="font-medium">
-                {Math.min(
-                    paginationMeta.page * paginationMeta.limit,
-                    paginationMeta.total
-                )}
-                </span>{" "}
-                trong tổng số{" "}
-                <span className="font-medium">{paginationMeta.total}</span> kho
-            </div>
-            {paginationMeta.totalPages > 1 && (
-                <Pagination
-                currentPage={paginationMeta.page}
-                totalPages={paginationMeta.totalPages}
-                onPageChange={handlePageChange}
-                />
-            )}
-            </div>
-        )}
+      {paginationMeta && paginationMeta.total > 0 && (
+          <div className="mt-6 flex items-center justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <div className="text-sm text-gray-700 dark:text-gray-300">
+              Hiển thị{" "}
+              <span className="font-medium">
+              {(paginationMeta.page - 1) * paginationMeta.limit + 1}
+              </span>{" "}
+              đến{" "}
+              <span className="font-medium">
+              {Math.min(
+                  paginationMeta.page * paginationMeta.limit,
+                  paginationMeta.total
+              )}
+              </span>{" "}
+              trong tổng số{" "}
+              <span className="font-medium">{paginationMeta.total}</span> kho
+          </div>
+          {paginationMeta.totalPages > 1 && (
+              <Pagination
+              currentPage={paginationMeta.page}
+              totalPages={paginationMeta.totalPages}
+              onPageChange={handlePageChange}
+              />
+          )}
+          </div>
+      )}
 
-        {/* Delete Confirmation Dialog */}
-        <ConfirmDialog
-        isOpen={isDeleteDialogOpen}
-        onClose={closeDeleteDialog}
-        onConfirm={handleConfirmDelete}
-        title="Xóa kho hàng"
-        message={`Bạn có chắc chắn muốn xóa kho hàng "${deletingWarehouse?.warehouseName}"? Hành động này không thể hoàn tác.`}
-        confirmText="Xóa"
-        cancelText="Hủy"
-        variant="danger"
-        isLoading={deleteWarehouse.isPending}
-        />
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+      isOpen={isDeleteDialogOpen}
+      onClose={closeDeleteDialog}
+      onConfirm={handleConfirmDelete}
+      title="Xóa kho hàng"
+      message={`Bạn có chắc chắn muốn xóa kho hàng "${deletingWarehouse?.warehouseName}"? Hành động này không thể hoàn tác.`}
+      confirmText="Xóa"
+      cancelText="Hủy"
+      variant="danger"
+      isLoading={deleteWarehouse.isPending}
+      />
     </div>
   );
 }

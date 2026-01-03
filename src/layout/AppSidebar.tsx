@@ -39,6 +39,7 @@ const navItems: NavItem[] = [
       { name: "Quản lý kho", path: "/warehouses", pro: false },
       { name: "Tồn kho", path: "/inventory", pro: false },
       { name: "Giao dịch kho", path: "/inventory/transactions", pro: false },
+      { name: "Phiếu chuyển kho", path: "/inventory/stock-transfers", pro: false },
       { name: "Nhập kho", path: "/inventory/transactions/import", pro: false },
       { name: "Xuất kho", path: "/inventory/transactions/export", pro: false },
       { name: "Chuyển kho", path: "/inventory/transactions/transfer", pro: false },
@@ -60,8 +61,8 @@ const navItems: NavItem[] = [
       { name: "Danh mục", path: "/categories", pro: false },
       { name: "Nguyên liệu", path: "/material", pro: false },
       { name: "Bao bì", path: "/packaging", pro: false },
-      { name: "Thành phẩm", path: "/thanh-pham", pro: false },
-      { name: "Danh sách sản phẩm", path: "/products", pro: false },
+      { name: "Thành phẩm", path: "/finished-product", pro: false },
+      { name: "Sản phẩm", path: "/goods", pro: false },
     ],
   },
   {

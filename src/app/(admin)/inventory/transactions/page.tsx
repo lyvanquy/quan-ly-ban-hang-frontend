@@ -15,7 +15,6 @@ import Badge from "@/components/ui/badge/Badge";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
-import Card from "@/components/ui/card/Card";
 import type { TransactionType, TransactionStatus, Warehouse, ApiResponse, StockTransaction } from "@/types";
 import { useDebounce } from "@/hooks";
 import Pagination from "@/components/tables/Pagination";
@@ -32,8 +31,17 @@ import {
   XOctagon,
   X,
   RotateCcw,
-  Calendar
+  Calendar,
+  Download,
+  Plus,
+  ChevronDown,
+  ArrowDown,
+  ArrowRight,
+  Trash2,
+  FileText,
 } from "lucide-react";
+import Button from "@/components/ui/button/Button";
+import { handleExportStockTransactions } from "@/lib/excel";
 
 export default function StockTransactionsPage() {
   // Pagination & Filters
@@ -135,6 +143,10 @@ export default function StockTransactionsPage() {
     setOpenDropdownId(null);
   };
 
+  const handleExportExcel = () => {
+    handleExportStockTransactions(transactions);
+  };
+
   const handleResetFilters = () => {
     setSearchTerm("");
     setTypeFilter("all");
@@ -181,89 +193,64 @@ export default function StockTransactionsPage() {
             Quản Lý Phiếu Kho
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Nhập/Xuất/Chuyển/Kiểm kê kho
+            Nhập/Xuất/Chuyển/Xuất hủy/Kiểm kê kho
           </p>
         </div>
 
         <div className="flex gap-3">
+          <Button
+            onClick={() => handleExportExcel()}
+            variant="outline"
+            size="ssmm"
+          >
+            <Download className="h-5 w-5" />
+            Xuất Excel
+          </Button>
+
           <Can permission="create_stock_transactions">
             <div className="relative group">
               <button className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900">
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
+                <Plus className="h-5 w-5" />
                 Tạo phiếu
-                <svg
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
+                <ChevronDown className="h-4 w-4" />
               </button>
 
               {/* Dropdown */}
-              <div className="absolute right-0 mt-2 w-56 rounded-lg border border-gray-200 bg-white shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-10 dark:border-gray-700 dark:bg-gray-800">
+              <div className="absolute right-0 mt-2 w-56 rounded-lg border border-gray-200 bg-white shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 dark:border-gray-700 dark:bg-gray-800">
                 <div className="py-1">
                   <Link
                     href="/inventory/transactions/import"
                     className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                   >
-                    <svg className="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                    </svg>
+                    <ArrowDown className="h-5 w-5 text-green-600" />
                     Nhập kho
                   </Link>
                   <Link
                     href="/inventory/transactions/export"
                     className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                   >
-                    <svg className="h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-                    </svg>
+                    <ArrowRight className="h-5 w-5 text-blue-600" />
                     Xuất kho
                   </Link>
                   <Link
                     href="/inventory/transactions/transfer"
                     className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                   >
-                    <svg className="h-5 w-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                    </svg>
+                    <ArrowRight className="h-5 w-5 text-purple-600" />
                     Chuyển kho
                   </Link>
                   <Link
                     href="/inventory/transactions/disposal"
                     className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                   >
-                    <svg className="h-5 w-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
+                    <Trash2 className="h-5 w-5 text-red-600" />
                     Xuất hủy
                   </Link>
                   <Link
                     href="/inventory/transactions/stocktake"
                     className="flex items-center gap-3 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                   >
-                    <svg className="h-5 w-5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                    </svg>
+                    <CheckCircle2 className="h-5 w-5 text-yellow-600" />
                     Kiểm kê
                   </Link>
                 </div>
@@ -274,83 +261,110 @@ export default function StockTransactionsPage() {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {/* Total */}
-        <Card>
-          <div className="flex items-center justify-between">
-            <div>
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
+          <div className="flex items-center justify-between relative z-10">
+            <div className="flex-1">
               <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                 Tổng phiếu
               </p>
-              <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
+              <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
                 {stats.total.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900/20">
-              <Package className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+            <div className="relative">
+              <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+              <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                <Package className="h-7 w-7 text-blue-600 dark:text-blue-400" strokeWidth={2} />
+              </div>
             </div>
           </div>
-        </Card>
+          <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
+            <p className="text-xs text-gray-500 dark:text-gray-500">
+              Tổng số phiếu kho
+            </p>
+          </div>
+        </div>
 
         {/* Pending */}
-        <Card
-          onClick={() => setStatusFilter("pending")}
-          hoverable
-        >
-          <div className="flex items-center justify-between">
-            <div>
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-yellow-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-yellow-950" onClick={() => setStatusFilter("pending")}>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-500/10 rounded-full blur-3xl -z-0" />
+          <div className="flex items-center justify-between relative z-10">
+            <div className="flex-1">
               <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                 Chờ duyệt
               </p>
-              <p className="mt-1 text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+              <p className="mt-3 text-3xl font-bold text-yellow-600 dark:text-yellow-400 transition-all duration-300 group-hover:scale-110">
                 {stats.pending.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-full bg-yellow-100 p-3 dark:bg-yellow-900/20">
-              <Clock className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
+            <div className="relative">
+              <div className="absolute inset-0 bg-yellow-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+              <div className="relative border-2 border-yellow-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                <Clock className="h-7 w-7 text-yellow-600 dark:text-yellow-400" strokeWidth={2} />
+              </div>
             </div>
           </div>
-        </Card>
+          <div className="mt-4 pt-4 border-t border-yellow-200 dark:border-yellow-900">
+            <p className="text-xs text-gray-500 dark:text-gray-500">
+              Phiếu chờ phê duyệt
+            </p>
+          </div>
+        </div>
 
         {/* Completed */}
-        <Card
-          onClick={() => setStatusFilter("completed")}
-          hoverable
-        >
-          <div className="flex items-center justify-between">
-            <div>
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-green-950" onClick={() => setStatusFilter("completed")}>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
+          <div className="flex items-center justify-between relative z-10">
+            <div className="flex-1">
               <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                 Hoàn thành
               </p>
-              <p className="mt-1 text-2xl font-bold text-green-600 dark:text-green-400">
+              <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">
                 {stats.completed.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/20">
-              <CheckCircle2 className="h-6 w-6 text-green-600 dark:text-green-400" />
+            <div className="relative">
+              <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+              <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                <CheckCircle2 className="h-7 w-7 text-green-600 dark:text-green-400" strokeWidth={2} />
+              </div>
             </div>
           </div>
-        </Card>
+          <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
+            <p className="text-xs text-gray-500 dark:text-gray-500">
+              Phiếu đã hoàn thành
+            </p>
+          </div>
+        </div>
 
         {/* Cancelled */}
-        <Card
-          onClick={() => setStatusFilter("cancelled")}
-          hoverable
-        >
-          <div className="flex items-center justify-between">
-            <div>
+        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-red-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-red-950" onClick={() => setStatusFilter("cancelled")}>
+          <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-3xl -z-0" />
+          <div className="flex items-center justify-between relative z-10">
+            <div className="flex-1">
               <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
                 Đã hủy
               </p>
-              <p className="mt-1 text-2xl font-bold text-red-600 dark:text-red-400">
+              <p className="mt-3 text-3xl font-bold text-red-600 dark:text-red-400 transition-all duration-300 group-hover:scale-110">
                 {stats.cancelled.toLocaleString()}
               </p>
             </div>
-            <div className="rounded-full bg-red-100 p-3 dark:bg-red-900/20">
-              <XOctagon className="h-6 w-6 text-red-600 dark:text-red-400" />
+            <div className="relative">
+              <div className="absolute inset-0 bg-red-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
+              <div className="relative border-2 border-red-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
+                <XOctagon className="h-7 w-7 text-red-600 dark:text-red-400" strokeWidth={2} />
+              </div>
             </div>
           </div>
-        </Card>
+          <div className="mt-4 pt-4 border-t border-red-200 dark:border-red-900">
+            <p className="text-xs text-gray-500 dark:text-gray-500">
+              Phiếu bị hủy
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Search Bar */}
@@ -361,7 +375,7 @@ export default function StockTransactionsPage() {
           placeholder="Tìm kiếm theo mã phiếu, người tạo..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+          className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
         />
         {searchTerm && (
           <button
@@ -373,261 +387,251 @@ export default function StockTransactionsPage() {
         )}
       </div>
 
-      {/* Active Filters */}
-      {hasActiveFilters && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            Bộ lọc:
-          </span>
-
-          {searchTerm && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
-              🔍 "{searchTerm}"
-              <button
-                onClick={() => setSearchTerm("")}
-                className="hover:text-blue-900 dark:hover:text-blue-300"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-
-          {typeFilter !== "all" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-sm text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
-              Loại: {getTypeInfo(typeFilter).label}
-              <button
-                onClick={() => setTypeFilter("all")}
-                className="hover:text-purple-900 dark:hover:text-purple-300"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-
-          {statusFilter !== "all" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
-              Trạng thái: {getStatusInfo(statusFilter).label}
-              <button
-                onClick={() => setStatusFilter("all")}
-                className="hover:text-yellow-900 dark:hover:text-yellow-300"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-
-          {warehouseFilter !== "all" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-sm text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-400">
-              Kho: {warehouses.find(w => w.id === warehouseFilter)?.warehouseName || warehouseFilter}
-              <button
-                onClick={() => setWarehouseFilter("all")}
-                className="hover:text-indigo-900 dark:hover:text-indigo-300"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-
-          {(fromDate || toDate) && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-sm text-green-700 dark:bg-green-900/20 dark:text-green-400">
-              📅 {fromDate && new Date(fromDate).toLocaleDateString("vi-VN")}
-              {fromDate && toDate && " - "}
-              {toDate && new Date(toDate).toLocaleDateString("vi-VN")}
-              <button
-                onClick={() => {
-                  setFromDate("");
-                  setToDate("");
-                }}
-                className="hover:text-green-900 dark:hover:text-green-300"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </span>
-          )}
-
-          <button
-            onClick={handleResetFilters}
-            className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-          >
-            <RotateCcw className="h-3 w-3" />
-            Xóa tất cả
-          </button>
-        </div>
-      )}
-
       {/* Filters */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
-        {/* Type Filter */}
-        <div>
-            <label
-                htmlFor="typeFilter"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                Loại
-            </label>
-          <select
-            id="typeFilter"
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as any)}
-            className="block w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-          >
-            <option value="all">Tất cả loại</option>
-            <option value="import">Nhập kho</option>
-            <option value="export">Xuất kho</option>
-            <option value="transfer">Chuyển kho</option>
-            <option value="disposal">Xuất hủy</option>
-            <option value="stocktake">Kiểm kê</option>
-          </select>
-        </div>
-
-        {/* Status Filter */}
-        <div>
-            <label
-                htmlFor="statusFilter"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                Trạng thái
-            </label>
-          <select
-            id="statusFilter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="block w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-          >
-            <option value="all">Tất cả trạng thái</option>
-            <option value="draft">Nháp</option>
-            <option value="pending">Chờ duyệt</option>
-            <option value="approved">Đã duyệt</option>
-            <option value="completed">Hoàn thành</option>
-            <option value="cancelled">Đã hủy</option>
-          </select>
-        </div>
-
-        {/* Warehouse Filter với Search */}
-        <div>
-            <label
-                htmlFor="warehouseFilter"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                Kho
-            </label>
-          <SearchableSelect
-            options={[
-              { value: "all", label: "Tất cả kho" },
-              ...warehouses.map((w) => ({
-                value: w.id,
-                label: `${w.warehouseCode} - ${w.warehouseName}`,
-              })),
-            ]}
-            value={warehouseFilter}
-            onChange={(value) => setWarehouseFilter(value as number | "all")}
-            placeholder="Tìm kiếm kho..."
-            isLoading={warehousesLoading}
-          />
-        </div>
-
-        {/* From Date */}
-        <div>
-            <label
-                htmlFor="fromDate"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                Từ ngày
-            </label>
-          <div className="relative">
-            <input
-              ref={fromDateRef}
-              id="fromDate"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="block w-full rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={() => fromDateRef.current?.showPicker()}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-              title="Chọn ngày"
-            >
-              <Calendar className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* To Date */}
-        <div>
-            <label
-                htmlFor="toDate"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                Đến ngày
-            </label>
-          <div className="relative">
-            <input
-              ref={toDateRef}
-              id="toDate"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="block w-full rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            />
-            <button
-              type="button"
-              onClick={() => toDateRef.current?.showPicker()}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-              title="Chọn ngày"
-            >
-              <Calendar className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Items per page */}
-        <div>
-            <label
-                htmlFor="limit"
-                className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                >
-                Hiển thị
-            </label>
+      <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+          {/* Type Filter */}
+          <div>
+              <label
+                  htmlFor="typeFilter"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                  Loại
+              </label>
             <select
-                id="limit"
-                value={limit}
-                onChange={(e) => {
-                    setLimit(Number(e.target.value));
-                    setPage(1); // Reset to first page when changing limit
-                }}
-                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              id="typeFilter"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as any)}
+              className="block w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             >
-            <option value={10}>10 / trang</option>
-            <option value={20}>20 / trang</option>
-            <option value={50}>50 / trang</option>
-            <option value={100}>100 / trang</option>
+              <option value="all">Tất cả loại</option>
+              <option value="import">Nhập kho</option>
+              <option value="export">Xuất kho</option>
+              <option value="transfer">Chuyển kho</option>
+              <option value="disposal">Xuất hủy</option>
+              <option value="stocktake">Kiểm kê</option>
             </select>
+          </div>
+
+          {/* Status Filter */}
+          <div>
+              <label
+                  htmlFor="statusFilter"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                  Trạng thái
+              </label>
+            <select
+              id="statusFilter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="block w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            >
+              <option value="all">Tất cả trạng thái</option>
+              <option value="draft">Nháp</option>
+              <option value="pending">Chờ duyệt</option>
+              <option value="approved">Đã duyệt</option>
+              <option value="completed">Hoàn thành</option>
+              <option value="cancelled">Đã hủy</option>
+            </select>
+          </div>
+
+          {/* Warehouse Filter với Search */}
+          <div>
+              <label
+                  htmlFor="warehouseFilter"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                  Kho
+              </label>
+            <SearchableSelect
+              options={[
+                { value: "all", label: "Tất cả kho" },
+                ...warehouses.map((w) => ({
+                  value: w.id,
+                  label: `${w.warehouseCode} - ${w.warehouseName}`,
+                })),
+              ]}
+              value={warehouseFilter}
+              onChange={(value) => setWarehouseFilter(value as number | "all")}
+              placeholder="Tìm kiếm kho..."
+              isLoading={warehousesLoading}
+            />
+          </div>
+
+          {/* From Date */}
+          <div>
+              <label
+                  htmlFor="fromDate"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                  Từ ngày
+              </label>
+            <div className="relative">
+              <input
+                ref={fromDateRef}
+                id="fromDate"
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="block w-full rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={() => fromDateRef.current?.showPicker()}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                title="Chọn ngày"
+              >
+                <Calendar className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* To Date */}
+          <div>
+              <label
+                  htmlFor="toDate"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                  Đến ngày
+              </label>
+            <div className="relative">
+              <input
+                ref={toDateRef}
+                id="toDate"
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="block w-full rounded-lg border border-gray-300 bg-white py-2 pl-3 pr-10 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={() => toDateRef.current?.showPicker()}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                title="Chọn ngày"
+              >
+                <Calendar className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Items per page */}
+          <div>
+              <label
+                  htmlFor="limit"
+                  className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                  Hiển thị
+              </label>
+              <select
+                  id="limit"
+                  value={limit}
+                  onChange={(e) => {
+                      setLimit(Number(e.target.value));
+                      setPage(1); // Reset to first page when changing limit
+                  }}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              >
+              <option value={10}>10 / trang</option>
+              <option value={20}>20 / trang</option>
+              <option value={50}>50 / trang</option>
+              <option value={100}>100 / trang</option>
+              </select>
+          </div>
         </div>
+
+        {/* Active Filters */}
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 mt-4">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Bộ lọc:
+            </span>
+
+            {searchTerm && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
+                🔍 "{searchTerm}"
+                <button
+                  onClick={() => setSearchTerm("")}
+                  className="hover:text-blue-900 dark:hover:text-blue-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {typeFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-sm text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
+                Loại: {getTypeInfo(typeFilter).label}
+                <button
+                  onClick={() => setTypeFilter("all")}
+                  className="hover:text-purple-900 dark:hover:text-purple-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
+                Trạng thái: {getStatusInfo(statusFilter).label}
+                <button
+                  onClick={() => setStatusFilter("all")}
+                  className="hover:text-yellow-900 dark:hover:text-yellow-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {warehouseFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-sm text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-400">
+                Kho: {warehouses.find(w => w.id === warehouseFilter)?.warehouseName || warehouseFilter}
+                <button
+                  onClick={() => setWarehouseFilter("all")}
+                  className="hover:text-indigo-900 dark:hover:text-indigo-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {(fromDate || toDate) && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-sm text-green-700 dark:bg-green-900/20 dark:text-green-400">
+                📅 {fromDate && new Date(fromDate).toLocaleDateString("vi-VN")}
+                {fromDate && toDate && " - "}
+                {toDate && new Date(toDate).toLocaleDateString("vi-VN")}
+                <button
+                  onClick={() => {
+                    setFromDate("");
+                    setToDate("");
+                  }}
+                  className="hover:text-green-900 dark:hover:text-green-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Xóa tất cả
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="overflow-auto min-h-[300px] rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         {isLoading ? (
           <div className="flex h-64 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
           </div>
         ) : transactions.length === 0 ? (
           <div className="flex h-64 flex-col items-center justify-center text-gray-500 dark:text-gray-400">
-            <svg
-              className="mb-4 h-12 w-12"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
+            <FileText className="mb-4 h-12 w-12" />
             <p className="text-sm">Không có phiếu nào</p>
           </div>
         ) : (

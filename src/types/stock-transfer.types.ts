@@ -1,8 +1,10 @@
 import { BaseEntity } from "./common.types";
 import { Product } from "./product.types";
-import { TransferStatus } from "./stock-transaction.types";
 import { User } from "./user.types";
 import { Warehouse } from "./warehouse.types";
+
+// Transfer Status
+export type TransferStatus = "pending" | "in_transit" | "completed" | "cancelled";
 
 // Stock Transfer
 export interface StockTransfer extends BaseEntity {
@@ -38,4 +40,38 @@ export interface StockTransferDetail extends BaseEntity {
   unitPrice?: number;
   totalPrice?: number;
   notes?: string;
+}
+
+export interface CreateStockTransferRequest {
+  fromWarehouseId: number;
+  toWarehouseId: number;
+  transferDate?: string | Date;
+  reason?: string;
+  details: Array<{
+    productId: number;
+    quantity: number;
+    unitPrice?: number;
+    batchNumber?: string;
+    expiryDate?: string | Date;
+    notes?: string;
+  }>;
+}
+
+export interface StockTransferResponse {
+  id: number;
+  transferCode: string;
+  fromWarehouseId: number;
+  toWarehouseId: number;
+  transferDate: string;
+  reason?: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface StockTransferFilters {
+  fromWarehouseId?: number;
+  toWarehouseId?: number;
+  status?: TransferStatus;
+  fromDay?: string;
+  toDay?: string;
 }

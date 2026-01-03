@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCreatePaymentVoucher } from "@/hooks/api";
 import VoucherForm from "@/components/finance/VoucherForm";
 import type { CreatePaymentVoucherDto } from "@/types";
@@ -15,7 +15,18 @@ import Link from "next/link";
 
 export default function CreateVoucherPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const createVoucher = useCreatePaymentVoucher();
+
+  // Get supplier_id from query param
+  const supplierId = searchParams.get("supplier_id");
+  
+  // Prepare initial data with pre-selected values
+  const initialData = {
+    voucherType: "supplier_payment" as const,
+    supplierId: supplierId ? Number(supplierId) : undefined,
+    paymentMethod: "transfer" as const,
+  };
 
   const handleSubmit = async (data: CreatePaymentVoucherDto) => {
     try {
@@ -54,6 +65,7 @@ export default function CreateVoucherPage() {
       <div className="mx-auto max-w-3xl">
         <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
           <VoucherForm
+            initialData={initialData}
             onSubmit={handleSubmit}
             onCancel={handleCancel}
             loading={createVoucher.isPending}

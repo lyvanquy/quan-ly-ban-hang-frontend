@@ -1,4 +1,4 @@
-import { ProductionOrder, User, UserStatus, Attendance, Product, Inventory } from "@/types";
+import { ProductionOrder, User, UserStatus, Attendance, Product, Inventory, StockTransaction, TransactionType, TransactionStatus } from "@/types";
 import { format } from "date-fns";
 import { PRODUCTION_STATUS_LABELS } from "./constants";
 import * as XLSX from "xlsx";
@@ -594,4 +594,250 @@ export const handleExportInventory = (inventories: Inventory[]) => {
   // Export file
   const fileName = `ton_kho_${new Date().toISOString().split("T")[0]}.xlsx`;
   XLSX.writeFile(workbook, fileName);
+};
+
+// Helper function to get transaction type label
+const getTransactionTypeLabel = (type: TransactionType): string => {
+  const labels: Record<TransactionType, string> = {
+    import: "Nhập kho",
+    export: "Xuất kho",
+    transfer: "Chuyển kho",
+    disposal: "Xuất hủy",
+    stocktake: "Kiểm kê",
+  };
+  return labels[type] || type;
+};
+
+// Helper function to get transaction status label
+const getTransactionStatusLabel = (status: TransactionStatus): string => {
+  const labels: Record<TransactionStatus, string> = {
+    draft: "Nháp",
+    pending: "Chờ duyệt",
+    approved: "Đã duyệt",
+    completed: "Hoàn thành",
+    cancelled: "Đã hủy",
+  };
+  return labels[status] || status;
+};
+
+export const handleExportStockTransactions = (transactions: StockTransaction[]) => {
+  if (!transactions || transactions.length === 0) {
+    alert("Không có dữ liệu phiếu kho để xuất!");
+    return;
+  }
+
+  // Prepare data for export
+  const exportData = transactions.map((transaction) => ({
+    "Mã phiếu": transaction.transactionCode || "",
+    "Loại": getTransactionTypeLabel(transaction.transactionType),
+    "Kho": transaction.warehouse?.warehouseName || "",
+    "Trạng thái": getTransactionStatusLabel(transaction.status),
+    "Người tạo": transaction.creator?.fullName || "",
+    "Mã NV": transaction.creator?.employeeCode || "",
+    "Ngày tạo": format(new Date(transaction.createdAt), "dd/MM/yyyy"),
+    "Giờ tạo": format(new Date(transaction.createdAt), "HH:mm"),
+    "Tổng giá trị": Number(transaction.totalValue || 0),
+    "Lý do": transaction.reason || "",
+    "Ghi chú": transaction.notes || "",
+  }));
+
+  // Create worksheet
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+  // Set column widths
+  const columnWidths = [
+    { wch: 15 }, // Mã phiếu
+    { wch: 15 }, // Loại
+    { wch: 20 }, // Kho
+    { wch: 15 }, // Trạng thái
+    { wch: 20 }, // Người tạo
+    { wch: 12 }, // Mã NV
+    { wch: 12 }, // Ngày tạo
+    { wch: 10 }, // Giờ tạo
+    { wch: 15 }, // Tổng giá trị
+    { wch: 20 }, // Lý do
+    { wch: 30 }, // Ghi chú
+  ];
+  worksheet["!cols"] = columnWidths;
+
+  // Create workbook
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Phiếu Kho");
+
+  // Export file
+  const fileName = `phieu_kho_${new Date().toISOString().split("T")[0]}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};
+
+// Export suppliers data to Excel
+export const handleExportSuppliers = (suppliers: any[]) => {
+  if (!suppliers || suppliers.length === 0) {
+    alert("Không có dữ liệu để xuất!");
+    return;
+  }
+
+  const exportData = suppliers.map((supplier) => ({
+    "Mã NCC": supplier.supplierCode,
+    "Tên NCC": supplier.supplierName,
+    "Người liên hệ": supplier.contactName || "-",
+    "Loại": supplier.supplierType === "local" ? "Trong nước" : "Nước ngoài",
+    "MST": supplier.taxCode || "-",
+    "Số điện thoại": supplier.phone || "-",
+    "Email": supplier.email || "-",
+    "Địa chỉ": supplier.address || "-",
+    "Điều khoản TT": supplier.paymentTerms || "-",
+    "Nợ phải trả": supplier.totalPayable || 0,
+    "Trạng thái": supplier.status === "active" ? "Hoạt động" : "Không hoạt động",
+  }));
+
+  const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+  const columnWidths = [
+    { wch: 12 },
+    { wch: 25 },
+    { wch: 18 },
+    { wch: 12 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 20 },
+    { wch: 25 },
+    { wch: 18 },
+    { wch: 15 },
+    { wch: 12 },
+  ];
+  worksheet["!cols"] = columnWidths;
+
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Nhà cung cấp");
+
+  const fileName = `nhaccungcap_${new Date().toISOString().split("T")[0]}.xlsx`;
+  XLSX.writeFile(workbook, fileName);
+};
+
+
+
+// Import suppliers from Excel
+export const handleImportSuppliers = async (
+  file: File
+): Promise<{
+  data: Array<any>;
+  errors: Array<{ row: number; supplierName: string; message: string }>;
+  duplicates: Array<{ row: number; supplierCode: string }>;
+}> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = async (e) => {
+      try {
+        const data = e.target?.result;
+        const workbook = XLSX.read(data, { type: "binary" });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        const validSuppliers: any[] = [];
+        const errors: Array<{ row: number; supplierName: string; message: string }> = [];
+        const duplicates: Array<{ row: number; supplierCode: string }> = [];
+        const processedCodes = new Set<string>();
+
+        const columnMapping: Record<string, string[]> = {
+          supplierCode: ["Mã NCC", "supplierCode", "Code"],
+          supplierName: ["Tên NCC", "supplierName", "Supplier Name"],
+          contactName: ["Người liên hệ", "contactName", "Contact"],
+          supplierType: ["Loại", "supplierType", "Type"],
+          taxCode: ["MST", "taxCode", "Tax Code"],
+          phone: ["Số điện thoại", "phone", "Phone"],
+          email: ["Email", "email", "Email"],
+          address: ["Địa chỉ", "address", "Address"],
+          paymentTerms: ["Điều khoản TT", "paymentTerms", "Payment Terms"],
+          status: ["Trạng thái", "status", "Status"],
+        };
+
+        const getColumnValue = (row: any, columnAlternatives: string[]) => {
+          for (const alt of columnAlternatives) {
+            if (row[alt] !== undefined && row[alt] !== null && row[alt] !== "") {
+              return row[alt];
+            }
+          }
+          return undefined;
+        };
+
+        jsonData.forEach((row: any, index: number) => {
+          const rowNumber = index + 2;
+          const supplierCode = getColumnValue(row, columnMapping.supplierCode);
+          const supplierName = getColumnValue(row, columnMapping.supplierName);
+
+          // Validate required fields
+          if (!supplierCode || !supplierCode.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              supplierName: supplierName || "Unknown",
+              message: "Mã NCC là bắt buộc",
+            });
+            return;
+          }
+
+          const codeStr = supplierCode.toString().trim().toUpperCase();
+
+          if (processedCodes.has(codeStr)) {
+            duplicates.push({
+              row: rowNumber,
+              supplierCode: codeStr,
+            });
+            return;
+          }
+
+          if (!supplierName || !supplierName.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              supplierName: codeStr,
+              message: "Tên NCC là bắt buộc",
+            });
+            return;
+          }
+
+          let supplierType: "local" | "foreign" = "local";
+          const typeVal = getColumnValue(row, columnMapping.supplierType);
+          if (typeVal && typeVal.toString().includes("Nước ngoài")) {
+            supplierType = "foreign";
+          }
+
+          let status: "active" | "inactive" = "active";
+          const statusVal = getColumnValue(row, columnMapping.status);
+          if (statusVal && statusVal.toString().includes("Không hoạt động")) {
+            status = "inactive";
+          }
+
+          validSuppliers.push({
+            supplierCode: codeStr,
+            supplierName: supplierName.toString().trim(),
+            contactName: getColumnValue(row, columnMapping.contactName)?.toString().trim(),
+            supplierType,
+            taxCode: getColumnValue(row, columnMapping.taxCode)?.toString().trim(),
+            phone: getColumnValue(row, columnMapping.phone)?.toString().trim(),
+            email: getColumnValue(row, columnMapping.email)?.toString().trim(),
+            address: getColumnValue(row, columnMapping.address)?.toString().trim(),
+            paymentTerms: getColumnValue(row, columnMapping.paymentTerms)?.toString().trim(),
+            status,
+          });
+
+          processedCodes.add(codeStr);
+        });
+
+        resolve({
+          data: validSuppliers,
+          errors,
+          duplicates,
+        });
+      } catch (error: any) {
+        reject(new Error(`Lỗi khi đọc file: ${error.message}`));
+      }
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Lỗi khi đọc file"));
+    };
+
+    reader.readAsBinaryString(file);
+  });
 };

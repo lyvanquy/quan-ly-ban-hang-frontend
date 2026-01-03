@@ -8,6 +8,7 @@ import {
   useApprovePurchaseOrder,
   useCancelPurchaseOrder,
   useSendEmailPurchaseOrder,
+  useDeletePurchaseOrder,
 } from "@/hooks/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import Badge from "@/components/ui/badge/Badge";
@@ -32,6 +33,7 @@ import {
   Package,
   Building2,
   Mail,
+  Trash2,
 } from "lucide-react";
 import { Can } from "@/components/auth";
 import { PurchaseOrder } from "@/types";
@@ -47,11 +49,13 @@ export default function PurchaseOrderDetailPage() {
   const approveMutation = useApprovePurchaseOrder();
   const sendEmailMutation = useSendEmailPurchaseOrder();
   const cancelMutation = useCancelPurchaseOrder();
+  const { mutate: deletePoMutation, isPending: isDeleting } = useDeletePurchaseOrder();
 
   // Modal states
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showSendEmailDialog, setShowSendEmailDialog] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const po = response?.data as unknown as PurchaseOrder;
 
@@ -107,6 +111,15 @@ export default function PurchaseOrderDetailPage() {
     router.push(`/inventory/transactions/import?po_id=${poId}`);
   };
 
+  const handleDelete = () => {
+    deletePoMutation(poId, {
+      onSuccess: () => {
+        setShowDeleteDialog(false);
+        router.push("/purchase-orders");
+      },
+    });
+  };
+
   const statusBadge = getStatusBadge(po.status);
 
   // Calculate totals
@@ -129,43 +142,45 @@ export default function PurchaseOrderDetailPage() {
 
         <div className="flex items-center gap-2">
           {/* Back Button */}
-          <Link
-            href="/purchase-orders"
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          <Button
+            onClick={() => router.push('/purchase-orders')}
+            variant="outline"
+            size="ssmm"
           >
             <ArrowLeft className="h-4 w-4" />
             Quay lại
-          </Link>
+          </Button>
 
           {/* Print Button */}
-          <Link
-            href={`/purchase-orders/${poId}/print`}
-            target="_blank"
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          <Button
+            onClick={() => router.push(`/purchase-orders/${poId}/print`)}
+            size="ssmm"
+            variant="outline"
           >
             <Printer className="h-4 w-4" />
             In đơn
-          </Link>
+          </Button>
 
           {/* Edit Button - Only for pending status */}
           <Can permission="update_purchase_order">
             {po.status === "pending" && (
-              <Link
-                href={`/purchase-orders/${poId}/edit`}
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+              <Button
+                onClick={() => router.push(`/purchase-orders/${poId}/edit`)}
+                variant="primary"
+                size="ssmm"
               >
                 <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                 </svg>
                 Chỉnh sửa
-              </Link>
+              </Button>
             )}
           </Can>
           <Can permission="approve_purchase_order">
             {po.status === "pending" && (
               <Button
-                variant="primary"
-                size="ssm"
+                variant="success"
+                size="ssmm"
                 onClick={() => setShowApproveDialog(true)}
                 isLoading={approveMutation.isPending}
               >
@@ -180,7 +195,7 @@ export default function PurchaseOrderDetailPage() {
             {po.status === "approved" && (
               <Button
                 variant="primary"
-                size="ssm"
+                size="ssmm"
                 onClick={() => setShowSendEmailDialog(true)}
               >
                 <Mail className="mr-2 h-4 w-4" />
@@ -194,7 +209,7 @@ export default function PurchaseOrderDetailPage() {
             {po.status === "approved" && !po.stockTransaction?.id && (
               <Button
                 variant="primary"
-                size="ssm"
+                size="ssmm"
                 onClick={handleReceive}
               >
                 <PackageCheck className="mr-2 h-4 w-4" />
@@ -207,7 +222,7 @@ export default function PurchaseOrderDetailPage() {
           {(po.status === "pending" || po.status === "approved") && (
             <Button
               variant="danger"
-              size="ssm"
+              size="ssmm"
               onClick={() => setShowCancelModal(true)}
               isLoading={cancelMutation.isPending}
             >
@@ -215,6 +230,21 @@ export default function PurchaseOrderDetailPage() {
               Hủy
             </Button>
           )}
+
+          {/* Delete Button - Only for pending status */}
+          <Can permission="delete_purchase_order">
+            {po.status === "pending" && (
+              <Button
+                variant="danger"
+                size="ssmm"
+                onClick={() => setShowDeleteDialog(true)}
+                isLoading={isDeleting}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Xóa
+              </Button>
+            )}
+          </Can>
 
           {/* Status Badge */}
           <Badge variant="light" color={statusBadge.color}>
@@ -623,6 +653,18 @@ export default function PurchaseOrderDetailPage() {
         title="Hủy đơn đặt hàng"
         message={`Bạn có chắc chắn muốn hủy đơn đặt hàng ${po.poCode}?`}
         isLoading={cancelMutation.isPending}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        onConfirm={handleDelete}
+        title="Xóa đơn đặt hàng"
+        message={`Bạn có chắc chắn muốn xóa đơn đặt hàng ${po.poCode}? Hành động này không thể hoàn tác.`}
+        confirmText="Xóa"
+        variant="danger"
+        isLoading={isDeleting}
       />
     </div>
   );

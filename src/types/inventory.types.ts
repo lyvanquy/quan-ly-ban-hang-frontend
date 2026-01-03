@@ -46,6 +46,7 @@ export interface Inventory extends BaseEntity {
   product?: Product;
   quantity: number;
   reservedQuantity: number;
+  availableQuantity: number;
   lastUpdated: string;
   updatedBy?: number;
 }
@@ -129,8 +130,9 @@ export interface LowStockAlert {
 }
 
 export interface CardStat {
-    totalItems: number;
     totalValue: number;
     lowStockItems: number;
-    outOfStockItems: number;
+    reservedQuantity: number;
+    expiredQuantity: number;
 }
+

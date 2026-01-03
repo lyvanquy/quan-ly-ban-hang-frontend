@@ -18,7 +18,7 @@ import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import ImportPreviewModal from "@/components/ui/modal/ImportPreviewModal";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import { ApiResponse, Category, PackagingStats, PackagingType, Product, Supplier, Warehouse, type ProductStatus } from "@/types";
+import { ApiResponse, Category, PackagingStats, Product, Supplier, Warehouse, type ProductStatus } from "@/types";
 import { Download, Plus, AlertTriangle, Clock, DollarSign, Package, Printer, Upload, X, RotateCcw } from "lucide-react";
 import { useDebounce } from "@/hooks";
 import { handleExportExcelPackaging, handleImportExcelPackaging } from "@/lib/excel";
@@ -26,7 +26,7 @@ import { handlePrintBarcodes } from "@/lib/barecode";
 import { formatCurrency } from "@/lib/utils";
 import toast from "react-hot-toast";
 
-export default function PackagingPage() {
+export default function FinishedProductPage() {
   // Pagination & Filters
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
@@ -38,7 +38,6 @@ export default function PackagingPage() {
   const [categoryFilter, setCategoryFilter] = useState<number | "all">("all");
   const [supplierFilter, setSupplierFilter] = useState<number | "all">("all");
   const [warehouseFilter, setWarehouseFilter] = useState<number | "all">("all");
-  const [packagingTypeFilter, setPackagingTypeFilter] = useState<PackagingType | "all">("all");
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
@@ -51,20 +50,19 @@ export default function PackagingPage() {
   const [isImporting, setIsImporting] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Fetch raw material stats
+  // Fetch finished product stats
   const { data: statsResponse, isLoading: statsLoading } = usePackagingStats();
 
-  // Fetch nhiên liệu với phân trang
+  // Fetch thành phẩm với phân trang
   const { data, isLoading, error } = useProducts({
     page,
     limit,
-    productType: 'packaging',
+    productType: 'finished_product',
     ...(debouncedSearch && { search: debouncedSearch }),
     ...(statusFilter !== "all" && { status: statusFilter }),
     ...(categoryFilter !== "all" && { categoryId: categoryFilter }),
     ...(supplierFilter !== "all" && { supplierId: supplierFilter }),
     ...(warehouseFilter !== "all" && { warehouseId: warehouseFilter }),
-    ...(packagingTypeFilter !== "all" && { packagingType: packagingTypeFilter }),
   });
   const response = data as unknown as ApiResponse<Product[]>;
 
@@ -80,7 +78,7 @@ export default function PackagingPage() {
   const suppliersTemp = suppliersResponse as unknown as ApiResponse<Supplier[]>;
   const { data: warehousesResponse } = useWarehouses({ 
     status: "active",
-    warehouseType: "packaging",
+    warehouseType: "finished_product",
     limit: 1000,
   });
   const warehousesTemp = warehousesResponse as unknown as ApiResponse<Warehouse[]>;
@@ -111,7 +109,6 @@ export default function PackagingPage() {
     setCategoryFilter("all");
     setSupplierFilter("all");
     setWarehouseFilter("all");
-    setPackagingTypeFilter("all");
   };
 
   const hasActiveFilters = 
@@ -119,8 +116,7 @@ export default function PackagingPage() {
     statusFilter !== "all" || 
     categoryFilter !== "all" || 
     supplierFilter !== "all" || 
-    warehouseFilter !== "all" || 
-    packagingTypeFilter !== "all";
+    warehouseFilter !== "all";
 
   const handleDeleteClick = (product: Product) => {
     setDeletingProduct(product);
@@ -209,7 +205,7 @@ export default function PackagingPage() {
     return (
       <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/10">
         <p className="text-red-800 dark:text-red-200">
-          Lỗi khi tải danh sách bao bì:{" "}
+          Lỗi khi tải danh sách thành phẩm:{" "}
           {(error as any)?.message || "Unknown error"}
         </p>
       </div>
@@ -222,10 +218,10 @@ export default function PackagingPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Quản lý Bao Bì
+            Quản lý Thành phẩm
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Quản lý thông tin bao bì trong hệ thống
+            Quản lý thông tin thành phẩm trong hệ thống
           </p>
         </div>
 
@@ -273,10 +269,10 @@ export default function PackagingPage() {
 
           {/* Add Product */}
           <Can permission="create_product">
-            <Link href="/packaging/create">
+            <Link href="/finished-product/create">
               <Button variant="primary" size="smm">
                 <Plus className="mr-2 h-5 w-5" />
-                Thêm bao bì
+                Thêm thành phẩm
               </Button>
             </Link>
           </Can>
@@ -285,7 +281,7 @@ export default function PackagingPage() {
     
         
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {/* Total Raw Materials Card */}
+        {/* Total Finished Products Card */}
         <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
             <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
             {statsLoading ? (
@@ -295,7 +291,7 @@ export default function PackagingPage() {
                 <div className="flex items-center justify-between relative z-10">
                 <div className="flex-1">
                     <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                      Tổng bao bì
+                      Tổng thành phẩm
                     </p>
                     <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
                     {stats?.totalPackaging || 0}
@@ -310,7 +306,7 @@ export default function PackagingPage() {
                 </div>
                 <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
                 <p className="text-xs text-gray-500 dark:text-gray-500">
-                    Tổng số bao bì trong kho
+                    Tổng số thành phẩm trong kho
                 </p>
                 </div>
             </>
@@ -419,7 +415,7 @@ export default function PackagingPage() {
                 <div className="flex items-center justify-between relative z-10">
                 <div className="flex-1">
                     <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    Giá trị kho bao bì
+                    Giá trị kho thành phẩm
                     </p>
                     <p className="mt-3 text-3xl font-bold text-emerald-600 dark:text-emerald-400 transition-all duration-300 group-hover:scale-110">
                     {formatCurrency(stats?.totalInventoryValue || 0)}
@@ -468,7 +464,7 @@ export default function PackagingPage() {
 
       {/* Filters */}
       <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
+        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
           {/* Category Filter */}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -487,30 +483,6 @@ export default function PackagingPage() {
               placeholder="Chọn danh mục..."
               isClearable={false}
             />
-          </div>
-
-          {/* Packaging Type Filter */}
-          <div>
-            <label htmlFor="packagingType" className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Loại bao bì
-            </label>
-            <select
-              id="packagingType"
-              value={packagingTypeFilter}
-              onChange={(e) =>
-                setPackagingTypeFilter(
-                  e.target.value as "all" | PackagingType
-                )
-              }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            >
-              <option value="all">Tất cả</option>
-              <option value="bottle">Chai</option>
-              <option value="box">Hộp/Thùng</option>
-              <option value="bag">Túi/Gói</option>
-              <option value="label">Nhãn</option>
-              <option value="other">Khác</option>
-            </select>
           </div>
 
           {/* Supplier Filter */}
@@ -657,18 +629,6 @@ export default function PackagingPage() {
               </span>
             )}
 
-            {packagingTypeFilter !== "all" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-cyan-100 px-3 py-1 text-sm text-cyan-700 dark:bg-cyan-900/20 dark:text-cyan-400">
-                Loại bao bì: {packagingTypeFilter}
-                <button
-                  onClick={() => setPackagingTypeFilter("all")}
-                  className="hover:text-cyan-900 dark:hover:text-cyan-300"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
             {statusFilter !== "all" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
                 Trạng thái: {statusFilter === "active" ? "Đang dùng" : statusFilter === "inactive" ? "Ngừng nhập" : "Ngừng kinh doanh"}
@@ -695,10 +655,8 @@ export default function PackagingPage() {
       {/* Product Table */}
       <ProductTable
         data={products}
-        urlProduct="packaging"
-        name="Tên bao bì"
-        priceName="Giá nhập"
-        priceKey="purchasePrice"
+        urlProduct="finished-product"
+        name="Tên thành phẩm"
         isLoading={isLoading}
         enableSelection={false}
         onDelete={handleDeleteClick}
@@ -720,7 +678,7 @@ export default function PackagingPage() {
               )}
             </span>{" "}
             trong tổng số{" "}
-            <span className="font-medium">{paginationMeta.total}</span> bao bì
+            <span className="font-medium">{paginationMeta.total}</span> thành phẩm
           </div>
           {paginationMeta.totalPages > 1 && (
             <Pagination
@@ -737,8 +695,8 @@ export default function PackagingPage() {
         isOpen={isDeleteDialogOpen}
         onClose={closeDeleteDialog}
         onConfirm={handleConfirmDelete}
-        title="Xóa bao bì"
-        message={`Bạn có chắc chắn muốn xóa bao bì "${deletingProduct?.productName}"? Hành động này không thể hoàn tác.`}
+        title="Xóa thành phẩm"
+        message={`Bạn có chắc chắn muốn xóa thành phẩm "${deletingProduct?.productName}"? Hành động này không thể hoàn tác.`}
         confirmText="Xóa"
         cancelText="Hủy"
         variant="danger"

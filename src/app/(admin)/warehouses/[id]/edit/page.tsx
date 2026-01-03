@@ -118,7 +118,7 @@ export default function EditWarehousePage() {
         <Button
             onClick={() => router.push("/warehouses")}
             variant="outline"
-            size="ssm"
+            size="ssmm"
         >
           <ArrowLeft className="h-5 w-5" />
           Quay lại

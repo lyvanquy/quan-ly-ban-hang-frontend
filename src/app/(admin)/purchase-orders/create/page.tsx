@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -16,7 +16,7 @@ import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { ProductSelector } from "@/components/inventory";
 import { FormDatePicker } from "@/components/form/FormDatePicker";
 import { formatCurrency } from "@/lib/utils";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Box, Save, Trash2 } from "lucide-react";
 import type { Product, Supplier, Warehouse } from "@/types";
 import {
   createPurchaseOrderSchema,
@@ -29,8 +29,11 @@ import { convertWarehouseType } from "@/lib/warehouse";
 
 export default function CreatePurchaseOrderPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: suppliersResponse } = useSuppliers();
-  const { data: warehousesResponse } = useWarehouses();
+  const { data: warehousesResponse } = useWarehouses({
+    status: 'active'    
+  });
   const { data: productsResponse } = useProducts();
   const createPO = useCreatePurchaseOrder();
 
@@ -56,6 +59,14 @@ export default function CreatePurchaseOrderPage() {
       orderDate: new Date().toISOString().split("T")[0],
     },
   });
+
+  // Initialize supplier from query param
+  useEffect(() => {
+    const supplierId = searchParams.get("supplier_id");
+    if (supplierId) {
+      setValue("supplierId", Number(supplierId));
+    }
+  }, [searchParams, setValue]);
 
   const details = watch("details") as purchaseOrderDetailSchemaType[];
   const taxRate = watch("taxRate");
@@ -134,13 +145,14 @@ export default function CreatePurchaseOrderPage() {
             Lập đơn đặt hàng từ nhà cung cấp
           </p>
         </div>
-        <button
+        <Button
           onClick={() => router.back()}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          size="ssmm"
+          variant="outline"
         >
           <ArrowLeft className="h-4 w-4" />
           Quay lại
-        </button>
+        </Button>
       </div>
 
       <form
@@ -313,19 +325,7 @@ export default function CreatePurchaseOrderPage() {
                   className="w-full"
                   disabled={details.length === 0}
                 >
-                  <svg
-                    className="mr-2 h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </svg>
+                  <Save className="mr-2 h-4 w-4" />
                   Tạo đơn đặt hàng
                 </Button>
                 <Button
@@ -420,19 +420,7 @@ export default function CreatePurchaseOrderPage() {
                                   />
                                 ) : (
                                   <div className="h-10 w-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                                    <svg
-                                      className="h-5 w-5 text-gray-400"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      viewBox="0 0 24 24"
-                                    >
-                                      <path
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        strokeWidth={2}
-                                        d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                                      />
-                                    </svg>
+                                    <Box className="h-5 w-5 text-gray-400" />
                                   </div>
                                 )}
                                 <div>
@@ -473,7 +461,7 @@ export default function CreatePurchaseOrderPage() {
                             <input
                               type="number"
                               min="0"
-                              step="1000"
+                              step="10"
                               value={price.toNumber()}
                               onChange={(e) =>
                                 handleUpdateItem(index, {
@@ -513,19 +501,7 @@ export default function CreatePurchaseOrderPage() {
                               className="inline-flex items-center justify-center rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
                               title="Xóa"
                             >
-                              <svg
-                                className="h-5 w-5"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                />
-                              </svg>
+                              <Trash2 className="h-5 w-5" />
                             </button>
                           </td>
                         </tr>

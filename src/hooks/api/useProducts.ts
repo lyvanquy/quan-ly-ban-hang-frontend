@@ -82,6 +82,16 @@ export function usePackagingStats() {
   });
 }
 
+export function useGoodsStats() {
+  return useQuery({
+    queryKey: [...productKeys.stats(), "goods"],
+    queryFn: async () => {
+      const response = await api.get<ApiResponse<PackagingStats>>("/products/stats/goods");
+      return response.data;
+    },
+  });
+}
+
 // Create Product Mutation
 export function useCreateProduct() {
   const queryClient = useQueryClient();
@@ -147,9 +157,10 @@ export function useToggleProductStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (id: number) => {
-      const response = await api.patch<ApiResponse<Product>>(
-        `/products/${id}/toggle-status`
+    mutationFn: async ({ id, newStatus }: { id: number; newStatus: "active" | "inactive" | "discontinued" }) => {
+      const response = await api.put<ApiResponse<Product>>(
+        `/products/${id}`,
+        { status: newStatus }
       );
       return response.data;
     },

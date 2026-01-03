@@ -68,7 +68,7 @@ export default function CreateWarehousePage() {
         <Button
           onClick={() => router.back()}
           variant="outline"
-          size="ssm"
+          size="ssmm"
         >
           <ArrowLeft className="h-5 w-5" />
           Quay lại

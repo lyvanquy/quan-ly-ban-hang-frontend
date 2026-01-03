@@ -2,8 +2,8 @@ import React, { ReactNode } from "react";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode; 
-  size?: "ssm" | "ssmm" | "smm" | "sm" | "md"; 
-  variant?: "primary" | "outline" | "outlineWarning" | "danger" | "warning" | "success" | "secondary" | "ghost" | "link" | "gradient" | "soft" | "dark"; 
+  size?: "ssm" | "ssmm" | "smm" | "sm" | "md" | "normal"; 
+  variant?: "primary" | "outline" | "outlineWarning" | "danger" | "warning" | "success" | "secondary" | "ghost" | "link" | "gradient" | "soft" | "dark" | "normal"; 
   startIcon?: ReactNode; 
   endIcon?: ReactNode; 
   isLoading?: boolean;
@@ -29,6 +29,7 @@ const Button: React.FC<ButtonProps> = ({
     smm: "px-4 py-2.5 text-sm",
     sm: "px-4 py-3 text-sm",
     md: "px-5 py-3.5 text-sm",
+    normal: "",
   };
 
   // Variant Classes
@@ -57,6 +58,8 @@ const Button: React.FC<ButtonProps> = ({
       "bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:bg-brand-25 dark:bg-brand-900/20 dark:text-brand-400 dark:hover:bg-brand-900/30",
     dark:
       "bg-gray-900 text-white shadow-theme-xs hover:bg-gray-800 disabled:bg-gray-400 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200",
+    normal: 
+      ""
   };
 
   const isDisabled = disabled || isLoading;

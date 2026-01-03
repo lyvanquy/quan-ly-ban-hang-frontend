@@ -241,7 +241,7 @@ export default function WarehouseDetailPage() {
         <div className="flex items-center gap-3">
           <Button
               onClick={() => router.push(`/warehouses/${warehouse.id}/edit`)}
-              size="ssm"
+              size="ssmm"
               variant="outline"
             >
             <ArrowLeft className="h-5 w-5" />
@@ -251,7 +251,7 @@ export default function WarehouseDetailPage() {
           <Can permission="create_stock_transactions">
             <Button
               onClick={() => router.push(`/inventory/transactions/create/stocktake?warehouse=${warehouseId}`)}
-              size="ssm"
+              size="ssmm"
               variant="success"
             >
               <CheckSquare className="h-5 w-5" />
@@ -262,7 +262,7 @@ export default function WarehouseDetailPage() {
           <Can permission="create_stock_transfers">
             <Button
               onClick={() => router.push(`/inventory/stock-transfer/create?warehouse=${warehouseId}`)}
-              size="ssm"
+              size="ssmm"
               variant="warning"
             >
               <Share2 className="h-5 w-5" />
@@ -273,7 +273,7 @@ export default function WarehouseDetailPage() {
           <Can permission="update_warehouse">
             <Button
               onClick={() => router.push(`/warehouses/${warehouse.id}/edit`)}
-              size="ssm"
+              size="ssmm"
             >
               <Edit className="h-5 w-5" />
               Chỉnh sửa
@@ -284,7 +284,7 @@ export default function WarehouseDetailPage() {
             <Button
               onClick={handleDeleteClick}
               variant="danger"
-              size="ssm"
+              size="ssmm"
             >
               <Trash2 className="h-5 w-5" />
               Xóa

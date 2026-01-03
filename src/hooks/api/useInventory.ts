@@ -31,7 +31,7 @@ export function useInventory(params?: InventoryFilters & PaginationParams) {
   return useQuery({
     queryKey: inventoryKeys.list(params),
     queryFn: async () => {
-      const response = await api.get<ApiResponse<Inventory[]>>("/inventory", {
+      const response = await api.get<ApiResponse<Inventory[]> & { cards: CardStat }>("/inventory", {
         params,
       });
       return response;
@@ -79,20 +79,6 @@ export function useInventoryAlerts(params?: AlertFilters & PaginationParams) {
       return response;
     },
     refetchInterval: 60000, // Refetch mỗi 1 phút
-  });
-}
-
-// Get Inventory Statistics (not affected by pagination/filters)
-export function useInventoryStats(warehouseType?: string) {
-  return useQuery({
-    queryKey: [...inventoryKeys.all, "stats", warehouseType],
-    queryFn: async () => {
-      const response = await api.get<ApiResponse<CardStat>>(
-        "/inventory/stats",
-        { params: { warehouseType } }
-      );
-      return response;
-    },
   });
 }
 

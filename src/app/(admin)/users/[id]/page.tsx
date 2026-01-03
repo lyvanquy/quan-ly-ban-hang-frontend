@@ -10,7 +10,7 @@ import {
   useDeleteAvatar,
   useDeleteUser,
   useChangeUserPassword,
-  useActivityLogs,
+  useUserActivityLogs,
   ActivityLogsResponse,
 } from "@/hooks/api/useUsers";
 import { Can } from "@/components/auth";
@@ -73,7 +73,7 @@ export default function UserDetailPage() {
   const user = data?.data as unknown as User;
 
   // Fetch activity logs
-  const { data: activityLogsDataWrapper, isLoading: isLoadingLogs } = useActivityLogs(id);
+  const { data: activityLogsDataWrapper, isLoading: isLoadingLogs } = useUserActivityLogs(id);
   const activityLogsData = activityLogsDataWrapper as unknown as ActivityLogsResponse;
 
   const handleStatusChange = async () => {

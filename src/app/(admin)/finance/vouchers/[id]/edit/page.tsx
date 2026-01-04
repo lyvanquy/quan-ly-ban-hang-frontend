@@ -7,7 +7,7 @@ import VoucherForm from "@/components/finance/VoucherForm";
 import type { PaymentVoucher, UpdatePaymentVoucherDto } from "@/types";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { da } from "date-fns/locale";
+
 
 export default function EditVoucherPage() {
     const router = useRouter();

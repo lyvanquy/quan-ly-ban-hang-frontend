@@ -1,8 +1,3 @@
-/**
- * Debt Indicator Component
- * Hiển thị progress bar công nợ với color coding
- */
-
 import React from "react";
 import { AlertTriangle, TrendingUp } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
@@ -116,11 +111,25 @@ export function DebtIndicator({
   );
 }
 
-/**
- * Debt Status Badge - Mini version for tables
- */
+// Debt Status Badge - Mini version for tables
 export function DebtStatusBadge({ currentDebt, creditLimit }: { currentDebt: number; creditLimit: number }) {
-  const percentage = creditLimit > 0 ? (currentDebt / creditLimit) * 100 : 0;
+  // Nếu hạn mức = 0, khách hàng không được phép nợ
+  if (creditLimit === 0) {
+    if (currentDebt > 0) {
+      return (
+        <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-1 text-xs font-semibold text-red-800 dark:bg-red-900/30 dark:text-red-400">
+          Vượt hạn
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800 dark:bg-green-900/30 dark:text-green-400">
+        An toàn
+      </span>
+    );
+  }
+
+  const percentage = (currentDebt / creditLimit) * 100;
 
   const getBadgeClass = () => {
     if (percentage >= 100) return "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400";

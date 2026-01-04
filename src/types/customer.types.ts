@@ -10,6 +10,9 @@ export type CustomerClassification = "retail" | "wholesale" | "vip" | "distribut
 // Customer Status
 export type CustomerStatus = "active" | "inactive" | "blacklisted";
 
+// Debt status
+export type DebtStatus = "with-debt" | "no-debt" | "over-limit";
+
 // Customer
 export interface Customer extends BaseEntity {
   customerCode: string;
@@ -76,8 +79,7 @@ export interface CustomerFilters {
   province?: string;
   district?: string;
   status?: CustomerStatus;
-  hasDebt?: boolean;
-  search?: string;
+  debtStatus?: DebtStatus;
 }
 
 // Customer with Debt Info
@@ -126,6 +128,20 @@ export interface CustomerStatistics {
     month: string;
     revenue: number;
   }[];
+}
+
+// Card
+export interface CustomerCard {
+  newThisMonth: number,
+  total: number,
+  totalDebt: number,
+  overLimit: number,
+  byClassification: {
+    retail: number;
+    wholesale: number;
+    vip: number;
+    distributor: number;
+  },
 }
 
 // Provinces in Vietnam (for select options)
@@ -194,3 +210,4 @@ export const VIETNAM_PROVINCES = [
   "Vĩnh Phúc",
   "Yên Bái",
 ];
+

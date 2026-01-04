@@ -13,6 +13,8 @@ import {
   useDeleteCustomer,
 } from "@/hooks/api";
 import Button from "@/components/ui/button/Button";
+import Badge from "@/components/ui/badge/Badge";
+import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { DebtIndicator } from "@/components/customers/DebtIndicator";
 import {
   updateCreditLimitSchema,
@@ -42,6 +44,8 @@ import {
   ShoppingCart,
   TrendingUp,
   AlertCircle,
+  Receipt,
+  FileCheck,
 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -56,10 +60,6 @@ import {
 } from "@/lib/constants";
 import { Can } from "@/components/auth";
 
-/**
- * Customer Detail Page
- * Chi tiết khách hàng với thông tin công nợ và lịch sử mua hàng
- */
 export default function CustomerDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -67,6 +67,9 @@ export default function CustomerDetailPage() {
 
   const [showCreditLimitModal, setShowCreditLimitModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState(false);
+  const [showQuickPaymentModal, setShowQuickPaymentModal] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"orders" | "payments" | "reconciliations">("orders");
 
   // Fetch data
   const { data, isLoading, error } = useCustomer(customerId);
@@ -135,21 +138,16 @@ export default function CustomerDetailPage() {
   // Handle Delete
   const handleDelete = async () => {
     if (!customer) return;
-
-    if (
-      !window.confirm(
-        `Bạn có chắc chắn muốn xóa khách hàng "${customer.customerName}"?\n\nHành động này không thể hoàn tác.`
-      )
-    ) {
-      return;
-    }
-
     try {
       await deleteCustomer.mutateAsync(customerId);
       router.push("/customers");
     } catch (error) {
       console.error("Failed to delete customer:", error);
     }
+  };
+
+  const closeDeleteDialog = () => {
+    setIsDeleteDialogOpen(false);
   };
 
   if (isLoading) {
@@ -181,67 +179,205 @@ export default function CustomerDetailPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <div className="mb-2 flex items-center gap-3">
-            <Link href="/customers">
-              <Button variant="outline" size="sm">
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
-            </Link>
-
-            {customer.avatarUrl ? (
-              <img
-                src={customer.avatarUrl}
-                alt={customer.customerName}
-                className="h-12 w-12 rounded-full object-cover"
-              />
-            ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700">
-                <User className="h-6 w-6 text-gray-500 dark:text-gray-400" />
-              </div>
-            )}
-
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                {customer.customerName}
-              </h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                Mã KH: {customer.customerCode}
-              </p>
-            </div>
-
-            <span
-              className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${
-                CUSTOMER_STATUS_COLORS[customer.status]
-              }`}
-            >
-              {CUSTOMER_STATUS_LABELS[customer.status]}
-            </span>
-          </div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Chi tiết Khách hàng</h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {customer.customerName}
+          </p>
         </div>
+        <div className="flex items-center gap-3">
+          <Button variant="outline" size="ssmm" onClick={() => router.back()}>
+            <ArrowLeft className="h-5 w-5" />
+            Quay lại
+          </Button>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2">
+          <Can permission="create_debt_reconciliation">
+            <Button
+              variant="outline"
+              size="ssmm"
+              onClick={() => router.push(`/debt-reconciliation/create?customerId=${customerId}`)}
+              title="Tạo biên bản đối chiếu công nợ"
+            >
+              <FileCheck className="h-5 w-5" />
+              Đối chiếu
+            </Button>
+          </Can>
+
+          <Can permission="create_sales_order">
+            <Button
+              variant="primary"
+              size="ssmm"
+              onClick={() => router.push(`/sales/orders/create?customerId=${customerId}`)}
+              title="Tạo đơn hàng mới với khách này"
+            >
+              <ShoppingCart className="h-5 w-5" />
+              Tạo đơn hàng
+            </Button>
+          </Can>
+
+          <Can permission="create_payment_receipt">
+            <Button
+              variant="success"
+              size="ssmm"
+              onClick={() => setShowQuickPaymentModal(true)}
+              title="Lập phiếu thu để thu nợ"
+            >
+              <Receipt className="h-5 w-5" />
+              Lập phiếu thu
+            </Button>
+          </Can>
+
           <Can permission="update_customer">
-            <Link href={`/customers/${customerId}/edit`}>
-              <Button variant="outline">
-                <Edit className="mr-2 h-5 w-5" />
-                Chỉnh sửa
-              </Button>
-            </Link>
+            <Button
+              variant="primary"
+              size="ssmm"
+              onClick={() => router.push(`/customers/${customerId}/edit`)}
+              title="Chỉnh sửa thông tin khách hàng"
+            >
+              <Edit className="h-5 w-5" />
+              Sửa
+            </Button>
           </Can>
 
           <Can permission="delete_customer">
             <Button
               variant="danger"
-              onClick={handleDelete}
-              disabled={deleteCustomer.isPending}
+              size="ssmm"
+              onClick={() => setIsDeleteDialogOpen(true)}
+              title="Xóa khách hàng này"
             >
-              <Trash2 className="mr-2 h-5 w-5" />
+              <Trash2 className="h-5 w-5" />
               Xóa
             </Button>
           </Can>
         </div>
       </div>
+
+      {/* Financial Stats Cards - CRITICAL FOR CREDIT CONTROL */}
+      {debtInfo && (
+        <div className="grid gap-6 md:grid-cols-3">
+          {/* Card 1: Current Debt */}
+          <div className={`rounded-lg border p-6 ${
+            debtInfo.currentDebt > debtInfo.creditLimit 
+              ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-900/20" 
+              : debtInfo.currentDebt > 0
+              ? "border-yellow-300 bg-yellow-50 dark:border-yellow-900 dark:bg-yellow-900/20"
+              : "border-green-300 bg-green-50 dark:border-green-900 dark:bg-green-900/20"
+          }`}>
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                  Công nợ hiện tại
+                </p>
+                <p className={`mt-2 text-3xl font-bold ${
+                  debtInfo.currentDebt > debtInfo.creditLimit 
+                    ? "text-red-600 dark:text-red-400" 
+                    : debtInfo.currentDebt > 0
+                    ? "text-yellow-600 dark:text-yellow-400"
+                    : "text-green-600 dark:text-green-400"
+                }`}>
+                  {formatCurrency(debtInfo.currentDebt)}
+                </p>
+              </div>
+              <DollarSign className={`h-8 w-8 ${
+                debtInfo.currentDebt > debtInfo.creditLimit 
+                  ? "text-red-600 dark:text-red-400" 
+                  : debtInfo.currentDebt > 0
+                  ? "text-yellow-600 dark:text-yellow-400"
+                  : "text-green-600 dark:text-green-400"
+              }`} />
+            </div>
+            {debtInfo.currentDebt > 0 && debtInfo.debtUpdatedAt && (
+              <p className="mt-3 text-xs text-gray-600 dark:text-gray-400">
+                Cập nhật: {format(new Date(debtInfo.debtUpdatedAt), "dd/MM/yyyy HH:mm")}
+              </p>
+            )}
+            {debtInfo.currentDebt > debtInfo.creditLimit && (
+              <p className="mt-2 flex items-center gap-1 text-sm font-semibold text-red-600 dark:text-red-400">
+                <AlertCircle className="h-4 w-4" />
+                Vượt hạn mức!
+              </p>
+            )}
+          </div>
+
+          {/* Card 2: Credit Limit & Progress */}
+          <div className="rounded-lg border border-blue-300 bg-blue-50 p-6 dark:border-blue-900 dark:bg-blue-900/20">
+            <div className="flex items-start justify-between">
+              <div className="flex-1">
+                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                  Hạn mức tín dụng
+                </p>
+                <p className="mt-2 text-3xl font-bold text-blue-600 dark:text-blue-400">
+                  {formatCurrency(debtInfo.creditLimit)}
+                </p>
+              </div>
+              <CreditCard className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+            </div>
+            
+            {/* Progress Bar */}
+            <div className="mt-4">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="font-medium text-gray-600 dark:text-gray-400">Đã sử dụng</span>
+                <span className="font-semibold text-gray-900 dark:text-white">
+                  {debtInfo.creditLimit > 0 
+                    ? Math.round((debtInfo.currentDebt / debtInfo.creditLimit) * 100) 
+                    : 0}%
+                </span>
+              </div>
+              <div className="h-2.5 w-full rounded-full bg-gray-300 dark:bg-gray-700 overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    debtInfo.creditLimit > 0 && (debtInfo.currentDebt / debtInfo.creditLimit) * 100 >= 100
+                      ? "bg-red-600"
+                      : debtInfo.creditLimit > 0 && (debtInfo.currentDebt / debtInfo.creditLimit) * 100 >= 80
+                      ? "bg-yellow-500"
+                      : "bg-green-500"
+                  }`}
+                  style={{
+                    width: `${Math.min(
+                      debtInfo.creditLimit > 0 ? (debtInfo.currentDebt / debtInfo.creditLimit) * 100 : 0,
+                      100
+                    )}%`,
+                  }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                Còn lại: <span className="font-semibold text-gray-900 dark:text-white">
+                  {formatCurrency(Math.max(0, debtInfo.creditLimit - debtInfo.currentDebt))}
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Card 3: Total Revenue */}
+          <div className="rounded-lg border border-purple-300 bg-purple-50 p-6 dark:border-purple-900 dark:bg-purple-900/20">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                  Tổng doanh số
+                </p>
+                <p className="mt-2 text-3xl font-bold text-purple-600 dark:text-purple-400">
+                  {formatCurrency(debtInfo.totalRevenue)}
+                </p>
+              </div>
+              <TrendingUp className="h-8 w-8 text-purple-600 dark:text-purple-400" />
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="rounded bg-purple-200/30 p-2 dark:bg-purple-900/30">
+                <p className="text-xs text-gray-600 dark:text-gray-400">Số đơn</p>
+                <p className="mt-1 font-semibold text-purple-700 dark:text-purple-300">
+                  {debtInfo.totalOrders}
+                </p>
+              </div>
+              <div className="rounded bg-purple-200/30 p-2 dark:bg-purple-900/30">
+                <p className="text-xs text-gray-600 dark:text-gray-400">Đã trả</p>
+                <p className="mt-1 font-semibold text-green-600 dark:text-green-400">
+                  {formatCurrency(debtInfo.totalPaid)}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left Column - Customer Info */}
@@ -254,23 +390,39 @@ export default function CustomerDetailPage() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <p className="text-sm text-gray-600 dark:text-gray-400">Loại khách hàng</p>
-                <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                  {CUSTOMER_TYPE_LABELS[customer.customerType]}
+                <p className="text-sm text-gray-600 dark:text-gray-400">Mã khách hàng</p>
+                <p className="mt-1 font-semibold text-gray-900 dark:text-white">
+                  {customer.customerCode}
                 </p>
               </div>
 
               <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Loại khách hàng</p>
+                <div className="mt-1">
+                  <Badge color={customer.customerType === "individual" ? "blue" : "purple"}>
+                    {CUSTOMER_TYPE_LABELS[customer.customerType]}
+                  </Badge>
+                </div>
+              </div>
+
+              <div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">Phân loại</p>
-                <p className="mt-1 font-medium text-gray-900 dark:text-white">
-                  {CUSTOMER_CLASSIFICATION_LABELS[customer.classification]}
-                </p>
+                <div className="mt-1">
+                  <Badge color={
+                    customer.classification === "retail" ? "blue" :
+                    customer.classification === "wholesale" ? "purple" :
+                    customer.classification === "vip" ? "red" :
+                    "orange"
+                  }>
+                    {CUSTOMER_CLASSIFICATION_LABELS[customer.classification]}
+                  </Badge>
+                </div>
               </div>
 
               {customer.gender && (
                 <div>
                   <p className="text-sm text-gray-600 dark:text-gray-400">Giới tính</p>
-                  <p className="mt-1 font-medium text-gray-900 dark:text-white">
+                  <p className="mt-1 text-gray-900 dark:text-white">
                     {GENDER_LABELS[customer.gender]}
                   </p>
                 </div>
@@ -279,7 +431,7 @@ export default function CustomerDetailPage() {
               {customer.contactPerson && (
                 <div>
                   <p className="text-sm text-gray-600 dark:text-gray-400">Người liên hệ</p>
-                  <p className="mt-1 font-medium text-gray-900 dark:text-white">
+                  <p className="mt-1 text-gray-900 dark:text-white">
                     {customer.contactPerson}
                   </p>
                 </div>
@@ -288,7 +440,7 @@ export default function CustomerDetailPage() {
               {customer.taxCode && (
                 <div>
                   <p className="text-sm text-gray-600 dark:text-gray-400">Mã số thuế</p>
-                  <p className="mt-1 font-medium text-gray-900 dark:text-white">
+                  <p className="mt-1 text-gray-900 dark:text-white">
                     {customer.taxCode}
                   </p>
                 </div>
@@ -307,7 +459,7 @@ export default function CustomerDetailPage() {
                 <Phone className="h-5 w-5 text-gray-400" />
                 <div>
                   <p className="text-sm text-gray-600 dark:text-gray-400">Số điện thoại</p>
-                  <p className="font-medium text-gray-900 dark:text-white">{customer.phone}</p>
+                  <p className="text-gray-900 dark:text-white">{customer.phone}</p>
                 </div>
               </div>
 
@@ -316,7 +468,7 @@ export default function CustomerDetailPage() {
                   <Mail className="h-5 w-5 text-gray-400" />
                   <div>
                     <p className="text-sm text-gray-600 dark:text-gray-400">Email</p>
-                    <p className="font-medium text-gray-900 dark:text-white">{customer.email}</p>
+                    <p className="text-gray-900 dark:text-white">{customer.email}</p>
                   </div>
                 </div>
               )}
@@ -326,7 +478,7 @@ export default function CustomerDetailPage() {
                   <MapPin className="mt-0.5 h-5 w-5 text-gray-400" />
                   <div>
                     <p className="text-sm text-gray-600 dark:text-gray-400">Địa chỉ</p>
-                    <p className="font-medium text-gray-900 dark:text-white">
+                    <p className="text-gray-900 dark:text-white">
                       {customer.address && `${customer.address}, `}
                       {customer.district && `${customer.district}, `}
                       {customer.province}
@@ -337,114 +489,113 @@ export default function CustomerDetailPage() {
             </div>
           </div>
 
-          {/* Debt Information */}
-          {debtInfo && (
-            <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Thông tin công nợ
-                </h2>
-                <Can permission="update_customer">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      resetCreditLimit({ creditLimit: customer.creditLimit });
-                      setShowCreditLimitModal(true);
-                    }}
-                  >
-                    <DollarSign className="mr-2 h-4 w-4" />
-                    Cập nhật hạn mức
-                  </Button>
-                </Can>
-              </div>
-
-              <DebtIndicator
-                currentDebt={debtInfo.currentDebt}
-                creditLimit={debtInfo.creditLimit}
-                showLabel
-                showWarning
-                size="lg"
-              />
-
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Tổng đơn hàng</p>
-                  <p className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                    {debtInfo.totalOrders}
-                  </p>
-                </div>
-
-                <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Tổng doanh thu</p>
-                  <p className="mt-1 text-xl font-bold text-gray-900 dark:text-white">
-                    {formatCurrency(debtInfo.totalRevenue)}
-                  </p>
-                </div>
-
-                <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">Đã thanh toán</p>
-                  <p className="mt-1 text-xl font-bold text-green-600 dark:text-green-400">
-                    {formatCurrency(debtInfo.totalPaid)}
-                  </p>
-                </div>
-
-                {debtInfo.lastOrderDate && (
-                  <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Đơn hàng gần nhất</p>
-                    <p className="mt-1 text-sm font-medium text-gray-900 dark:text-white">
-                      {format(new Date(debtInfo.lastOrderDate), "dd/MM/yyyy")}
-                    </p>
-                  </div>
-                )}
-              </div>
+          {/* Activity Tabs */}
+          <div className="rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+            {/* Tab Headers */}
+            <div className="flex border-b border-gray-200 dark:border-gray-700">
+              <button
+                onClick={() => setActiveTab("orders")}
+                className={`flex-1 px-6 py-4 text-sm font-medium transition-colors ${
+                  activeTab === "orders"
+                    ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                <ShoppingCart className="mb-1 inline mr-2 h-4 w-4" />
+                Đơn hàng
+              </button>
+              <button
+                onClick={() => setActiveTab("payments")}
+                className={`flex-1 px-6 py-4 text-sm font-medium transition-colors ${
+                  activeTab === "payments"
+                    ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                <Receipt className="mb-1 inline mr-2 h-4 w-4" />
+                Thanh toán
+              </button>
+              <button
+                onClick={() => setActiveTab("reconciliations")}
+                className={`flex-1 px-6 py-4 text-sm font-medium transition-colors ${
+                  activeTab === "reconciliations"
+                    ? "border-b-2 border-blue-600 text-blue-600 dark:text-blue-400"
+                    : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                <FileCheck className="mb-1 inline mr-2 h-4 w-4" />
+                Đối chiếu
+              </button>
             </div>
-          )}
 
-          {/* Order History */}
-          {orderHistory && orderHistory.orders.length > 0 && (
-            <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  Lịch sử mua hàng
-                </h2>
-                <Link href={`/sales/orders?customerId=${customerId}`}>
-                  <Button variant="outline" size="sm">
-                    Xem tất cả
-                  </Button>
-                </Link>
-              </div>
+            {/* Tab Content */}
+            <div className="p-6">
+              {/* Orders Tab */}
+              {activeTab === "orders" && (
+                <div className="space-y-3">
+                  {orderHistory && orderHistory.orders.length > 0 ? (
+                    orderHistory.orders.map((order: any) => (
+                      <Link
+                        href={`/sales/orders/${order.id}`}
+                        key={order.id}
+                        className="block"
+                      >
+                        <div className="flex items-center justify-between rounded-lg border border-gray-200 p-4 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800 transition-colors">
+                          <div className="flex items-center gap-3">
+                            <ShoppingCart className="h-5 w-5 text-gray-400" />
+                            <div>
+                              <p className="font-medium text-gray-900 dark:text-white">
+                                {order.orderCode || `#${order.id}`}
+                              </p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400">
+                                {order.createdAt ? format(new Date(order.createdAt), "dd/MM/yyyy HH:mm") : "—"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-semibold text-gray-900 dark:text-white">
+                              {formatCurrency(order.totalAmount || 0)}
+                            </p>
+                            <Badge color={
+                              order.paymentStatus === "paid" ? "green" :
+                              order.paymentStatus === "partial" ? "yellow" :
+                              "gray"
+                            }>
+                              {order.paymentStatus === "paid" ? "Đã trả" :
+                               order.paymentStatus === "partial" ? "Trả một phần" :
+                               "Chưa trả"}
+                            </Badge>
+                          </div>
+                        </div>
+                      </Link>
+                    ))
+                  ) : (
+                    <div className="text-center py-8">
+                      <p className="text-gray-500 dark:text-gray-400">Không có đơn hàng nào</p>
+                    </div>
+                  )}
+                </div>
+              )}
 
-              <div className="space-y-3">
-                {orderHistory.orders.map((order: any) => (
-                  <div
-                    key={order.id}
-                    className="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-gray-700"
-                  >
-                    <div className="flex items-center gap-3">
-                      <ShoppingCart className="h-5 w-5 text-gray-400" />
-                      <div>
-                        <p className="font-medium text-gray-900 dark:text-white">
-                          {order.orderCode || `#${order.id}`}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {format(new Date(order.createdAt), "dd/MM/yyyy HH:mm")}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold text-gray-900 dark:text-white">
-                        {formatCurrency(order.totalAmount || 0)}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {order.paymentStatus || "—"}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {/* Payments Tab */}
+              {activeTab === "payments" && (
+                <div className="space-y-3">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
+                    Chức năng lịch sử thanh toán sẽ được cập nhật trong tương lai
+                  </p>
+                </div>
+              )}
+
+              {/* Reconciliations Tab */}
+              {activeTab === "reconciliations" && (
+                <div className="space-y-3">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 py-8 text-center">
+                    Chức năng biên bản đối chiếu sẽ được cập nhật trong tương lai
+                  </p>
+                </div>
+              )}
             </div>
-          )}
+          </div>
 
           {/* Notes */}
           {customer.notes && (
@@ -459,31 +610,79 @@ export default function CustomerDetailPage() {
 
         {/* Right Column - Quick Actions & Stats */}
         <div className="space-y-6">
-          {/* Quick Actions */}
-          <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
-            <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-              Thao tác nhanh
-            </h2>
+          {/* Primary Actions Card */}
+          <div className="rounded-lg border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-6 dark:border-blue-900 dark:from-blue-950 dark:to-gray-900">
+            <h3 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+              Thao tác chính
+            </h3>
+
+            <div className="space-y-3">
+              {debtInfo && (
+                <Can permission="update_customer">
+                  <button
+                    onClick={() => {
+                      resetCreditLimit({ creditLimit: customer.creditLimit });
+                      setShowCreditLimitModal(true);
+                    }}
+                    className="group w-full rounded-lg border border-blue-300 bg-white p-4 text-left transition-all hover:border-blue-500 hover:shadow-md dark:border-blue-800 dark:bg-gray-800"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-blue-100 p-2.5 dark:bg-blue-900/30">
+                        <DollarSign className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-semibold text-gray-900 dark:text-white">Cập nhật hạn mức</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                          Thay đổi hạn mức tín dụng
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                </Can>
+              )}
+
+              {debtInfo && debtInfo.currentDebt > 0 && (
+                <Can permission="create_payment_receipt">
+                  <button
+                    onClick={() => setShowQuickPaymentModal(true)}
+                    className="group w-full rounded-lg border border-green-300 bg-white p-4 text-left transition-all hover:border-green-500 hover:shadow-md dark:border-green-800 dark:bg-gray-800"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-green-100 p-2.5 dark:bg-green-900/30">
+                        <Receipt className="h-5 w-5 text-green-600 dark:text-green-400" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-semibold text-gray-900 dark:text-white">Thu nợ nhanh</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                          Công nợ: {formatCurrency(debtInfo.currentDebt)}
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                </Can>
+              )}
+            </div>
+          </div>
+
+          {/* Secondary Actions Card */}
+          <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
+            <h3 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+              Thao tác khác
+            </h3>
 
             <div className="space-y-2">
               <Can permission="update_customer">
-                <Button
-                  variant="outline"
-                  className="w-full justify-start"
+                <button
                   onClick={() => setShowStatusModal(true)}
+                  className="w-full rounded-lg border border-gray-300 bg-white p-3 text-left transition-all hover:border-gray-400 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:hover:bg-gray-600"
                 >
-                  <AlertCircle className="mr-2 h-4 w-4" />
-                  Cập nhật trạng thái
-                </Button>
-              </Can>
-
-              <Can permission="create_sales_order">
-                <Link href={`/sales/orders/create?customerId=${customerId}`}>
-                  <Button variant="outline" className="w-full justify-start">
-                    <ShoppingCart className="mr-2 h-4 w-4" />
-                    Tạo đơn hàng mới
-                  </Button>
-                </Link>
+                  <div className="flex items-center gap-3">
+                    <AlertCircle className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      Cập nhật trạng thái
+                    </span>
+                  </div>
+                </button>
               </Can>
             </div>
           </div>
@@ -648,6 +847,88 @@ export default function CustomerDetailPage() {
           </div>
         </div>
       )}
+
+      {/* Quick Payment Receipt Modal */}
+      {showQuickPaymentModal && debtInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 dark:bg-gray-800">
+            <h3 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+              Lập phiếu thu nhanh
+            </h3>
+
+            <form className="space-y-4">
+              <div>
+                <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
+                  Công nợ hiện tại: <span className="font-bold text-red-600">{formatCurrency(debtInfo.currentDebt)}</span>
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Số tiền thu (VND) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max={debtInfo.currentDebt}
+                  step="10000"
+                  placeholder="0"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-700 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Hình thức thanh toán <span className="text-red-500">*</span>
+                </label>
+                <select className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-700 dark:text-white">
+                  <option value="cash">Tiền mặt</option>
+                  <option value="transfer">Chuyển khoản</option>
+                  <option value="check">Séc</option>
+                  <option value="other">Khác</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Ghi chú
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="VD: Thanh toán đơn hàng DH001..."
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-700 dark:text-white"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowQuickPaymentModal(false)}
+                >
+                  Hủy
+                </Button>
+                <Button type="submit" variant="primary">
+                  Lập phiếu thu
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={closeDeleteDialog}
+        onConfirm={handleDelete}
+        title="Xóa khách hàng"
+        message={`Bạn có chắc chắn muốn xóa khách hàng "${customer?.customerName}"? Hành động này không thể hoàn tác.`}
+        confirmText="Xóa"
+        cancelText="Hủy"
+        variant="danger"
+        isLoading={deleteCustomer.isPending}
+      />
     </div>
   );
 }

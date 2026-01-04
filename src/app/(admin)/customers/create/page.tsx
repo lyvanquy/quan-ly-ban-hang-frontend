@@ -6,21 +6,16 @@ import { useCreateCustomer } from "@/hooks/api";
 import CustomerForm from "@/components/customers/CustomerForm";
 import Button from "@/components/ui/button/Button";
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import type { CreateCustomerInput } from "@/lib/validations";
 
-/**
- * Create Customer Page
- * Tạo khách hàng mới
- */
 export default function CreateCustomerPage() {
   const router = useRouter();
   const createCustomer = useCreateCustomer();
 
-  const handleSubmit = async (data: CreateCustomerInput) => {
+  const handleSubmit = async (data: CreateCustomerInput | any) => {
     try {
-      const response = await createCustomer.mutateAsync(data);
-      router.push(`/customers/${response.data.id}`);
+      const response = await createCustomer.mutateAsync(data as CreateCustomerInput);
+      router.push(`/customers`);
     } catch (error) {
       console.error("Failed to create customer:", error);
     }
@@ -33,20 +28,19 @@ export default function CreateCustomerPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <div className="mb-2 flex items-center gap-2">
-          <Link href="/customers">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
+      <div className="flex items-center justify-between">
+        <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Thêm Khách Hàng Mới
+            Tạo khách hàng mới
           </h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Thêm khách hàng mới vào hệ thống
+          </p>
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Tạo khách hàng mới trong hệ thống
-        </p>
+        <Button variant="outline" size="ssmm" onClick={() => router.push("/customers")}>
+          <ArrowLeft className="h-5 w-5" />
+          Quay lại
+        </Button>
       </div>
 
       {/* Form */}

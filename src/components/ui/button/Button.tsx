@@ -2,7 +2,7 @@ import React, { ReactNode } from "react";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode; 
-  size?: "ssm" | "ssmm" | "smm" | "sm" | "md" | "normal"; 
+  size?: "sss" | "ssm" | "ssmm" | "smm" | "sm" | "md" | "normal"; 
   variant?: "primary" | "outline" | "outlineWarning" | "danger" | "warning" | "success" | "secondary" | "ghost" | "link" | "gradient" | "soft" | "dark" | "normal"; 
   startIcon?: ReactNode; 
   endIcon?: ReactNode; 
@@ -24,6 +24,7 @@ const Button: React.FC<ButtonProps> = ({
 }) => {
   // Size Classes
   const sizeClasses = {
+    sss: "px-4 py-1 text-sm",
     ssm: "px-4 py-2 text-sm",
     ssmm: "px-4 py-2.25 text-sm",
     smm: "px-4 py-2.5 text-sm",

@@ -60,7 +60,7 @@ export default function SuppliersPage() {
     ...(typeFilter !== "all" && { supplierType: typeFilter }),
   });
   const responseData = response as unknown as ApiResponse<Supplier[]> & { cards: SupplierCards };
-  console.log(responseData);
+  console.log('NCC', responseData);
 
   // Reset page khi filter thay đổi
   useEffect(() => {

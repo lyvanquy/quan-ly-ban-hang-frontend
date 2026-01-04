@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Customer Table Component
- * Hiển thị danh sách khách hàng với đầy đủ thông tin
- */
-
 import React, { useState } from "react";
 import Link from "next/link";
 import { Customer } from "@/types";
@@ -15,281 +10,283 @@ import {
   CUSTOMER_STATUS_COLORS,
   CUSTOMER_STATUS_LABELS,
 } from "@/lib/constants";
-import { Eye, Pencil, Trash2, User } from "lucide-react";
+import { Eye, Trash2, User, MoreVertical, Phone, Mail, Users, ShoppingCart, Wallet, Edit } from "lucide-react";
 import { Can } from "@/components/auth";
+import Badge, { BadgeColor } from "@/components/ui/badge/Badge";
+import Button from "@/components/ui/button/Button";
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatCurrency } from "@/lib/utils";
 
 interface CustomerTableProps {
   customers: Customer[];
   isLoading?: boolean;
   onDelete?: (id: number, customerName: string) => void;
-  selectedIds?: number[];
-  onSelectChange?: (ids: number[]) => void;
-  showBulkActions?: boolean;
 }
 
 export default function CustomerTable({
   customers,
   isLoading = false,
   onDelete,
-  selectedIds = [],
-  onSelectChange,
-  showBulkActions = false,
 }: CustomerTableProps) {
-  // Handle Select All
-  const handleSelectAll = (checked: boolean) => {
-    if (!onSelectChange) return;
-    if (checked) {
-      onSelectChange(customers.map((c) => c.id));
-    } else {
-      onSelectChange([]);
-    }
-  };
-
-  // Handle Select One
-  const handleSelectOne = (id: number, checked: boolean) => {
-    if (!onSelectChange) return;
-    if (checked) {
-      onSelectChange([...selectedIds, id]);
-    } else {
-      onSelectChange(selectedIds.filter((selectedId) => selectedId !== id));
-    }
-  };
-
-  // Check if all selected
-  const isAllSelected = customers.length > 0 && selectedIds.length === customers.length;
-  const isSomeSelected = selectedIds.length > 0 && selectedIds.length < customers.length;
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
 
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-200 bg-white shadow dark:border-gray-700 dark:bg-gray-900">
-      <div className="overflow-x-auto">
-        <table className="w-full">
-          <thead className="border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
-            <tr>
-              {showBulkActions && (
-                <th className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={isAllSelected}
-                    ref={(input) => {
-                      if (input) {
-                        input.indeterminate = isSomeSelected;
-                      }
-                    }}
-                    onChange={(e) => handleSelectAll(e.target.checked)}
-                    className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700"
-                  />
-                </th>
-              )}
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      {isLoading ? (
+        <div className="flex h-64 items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
+        </div>
+      ) : customers.length === 0 ? (
+        <div className="flex h-64 flex-col items-center justify-center text-gray-500 dark:text-gray-400">
+          <Users className="mb-4 h-12 w-12" />
+          <p className="text-sm">Không tìm thấy khách hàng nào</p>
+        </div>
+      ) : (
+        <Table>
+          <TableHeader className="border-b-1 border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <TableRow>
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Mã KH
               </th>
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Khách hàng
               </th>
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Loại
               </th>
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Phân loại
               </th>
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Liên hệ
               </th>
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Công nợ
               </th>
-              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Trạng thái
               </th>
-              <th className="px-4 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">
+              <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Thao tác
               </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-            {isLoading ? (
-              <tr>
-                <td
-                  colSpan={showBulkActions ? 9 : 8}
-                  className="px-4 py-8 text-center"
-                >
-                  <div className="flex items-center justify-center gap-2">
-                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-brand-600" />
-                    <span className="text-gray-600 dark:text-gray-400">Đang tải...</span>
-                  </div>
-                </td>
-              </tr>
-            ) : customers.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={showBulkActions ? 9 : 8}
-                  className="px-4 py-8 text-center"
-                >
-                  <div className="flex flex-col items-center gap-2">
-                    <User className="h-12 w-12 text-gray-400" />
-                    <p className="text-gray-600 dark:text-gray-400">
-                      Không tìm thấy khách hàng nào
-                    </p>
-                  </div>
-                </td>
-              </tr>
-            ) : (
-              customers.map((customer) => (
-                <tr
-                  key={customer.id}
-                  className="hover:bg-gray-50 dark:hover:bg-gray-800"
-                >
-                  {showBulkActions && (
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(customer.id)}
-                        onChange={(e) => handleSelectOne(customer.id, e.target.checked)}
-                        className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700"
-                      />
-                    </td>
-                  )}
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/customers/${customer.id}`}
-                      className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
-                    >
-                      {customer.customerCode}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      {customer.avatarUrl ? (
-                        <img
-                          src={customer.avatarUrl}
-                          alt={customer.customerName}
-                          className="h-10 w-10 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-200 dark:bg-gray-700">
-                          <User className="h-5 w-5 text-gray-500 dark:text-gray-400" />
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-medium text-gray-900 dark:text-white">
-                          {customer.customerName}
-                        </p>
-                        {customer.contactPerson && (
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {customer.contactPerson}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm text-gray-900 dark:text-white">
-                      {CUSTOMER_TYPE_LABELS[customer.customerType]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm text-gray-900 dark:text-white">
-                      {CUSTOMER_CLASSIFICATION_LABELS[customer.classification]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {customers.map((customer) => (
+              <TableRow key={customer.id}>
+                <TableCell className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
+                  {customer.customerCode || "—"}
+                </TableCell>
+                <TableCell className="px-6 py-4">
+                  <div className="flex items-center gap-3">
                     <div>
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">
-                        {customer.phone}
-                      </p>
-                      {customer.email && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {customer.email}
-                        </p>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="min-w-[200px]">
-                      <div className="mb-1 flex items-center justify-between text-xs">
-                        <span className="text-gray-600 dark:text-gray-400">
-                          {formatCurrency(customer.currentDebt)}
-                        </span>
-                        <DebtStatusBadge
-                          currentDebt={customer.currentDebt}
-                          creditLimit={customer.creditLimit}
-                        />
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
-                        <div
-                          className={`h-1.5 rounded-full transition-all ${
-                            customer.creditLimit > 0 &&
-                            (customer.currentDebt / customer.creditLimit) * 100 >= 100
-                              ? "bg-red-600 dark:bg-red-500"
-                              : customer.creditLimit > 0 &&
-                                (customer.currentDebt / customer.creditLimit) * 100 >= 80
-                              ? "bg-yellow-500 dark:bg-yellow-400"
-                              : "bg-green-500 dark:bg-green-400"
-                          }`}
-                          style={{
-                            width: `${Math.min(
-                              customer.creditLimit > 0
-                                ? (customer.currentDebt / customer.creditLimit) * 100
-                                : 0,
-                              100
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                        Hạn mức: {formatCurrency(customer.creditLimit)}
-                      </p>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${
-                        CUSTOMER_STATUS_COLORS[customer.status]
-                      }`}
-                    >
-                      {CUSTOMER_STATUS_LABELS[customer.status]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-2">
                       <Link
                         href={`/customers/${customer.id}`}
-                        className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                        title="Xem"
+                        className="font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
                       >
-                        <Eye className="h-4 w-4" />
+                        {customer.customerName}
                       </Link>
-
-                      <Can permission="update_customer">
-                        <Link
-                          href={`/customers/${customer.id}/edit`}
-                          className="rounded p-1 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20"
-                          title="Sửa"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Link>
-                      </Can>
-
-                      {onDelete && (
-                        <Can permission="delete_customer">
-                          <button
-                            onClick={() => onDelete(customer.id, customer.customerName)}
-                            className="rounded p-1 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                            title="Xóa"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </Can>
+                      {customer.contactPerson && (
+                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                          {customer.contactPerson}
+                        </div>
                       )}
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                  </div>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-sm">
+                  <Badge color={customer.customerType === "individual" ? "blue" : "purple"}>
+                    {CUSTOMER_TYPE_LABELS[customer.customerType]}
+                  </Badge>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-sm">
+                  <Badge
+                    color={
+                      customer.classification === "retail"
+                        ? "blue"
+                        : customer.classification === "wholesale"
+                        ? "purple"
+                        : customer.classification === "vip"
+                        ? "red"
+                        : "orange"
+                    }
+                  >
+                    {CUSTOMER_CLASSIFICATION_LABELS[customer.classification]}
+                  </Badge>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                  <div className="space-y-1">
+                    {customer.phone && (
+                      <div className="flex items-center gap-1">
+                        <Phone className="h-3.5 w-3.5 text-gray-400" />
+                        <span>{customer.phone}</span>
+                      </div>
+                    )}
+                    {customer.email && (
+                      <div className="flex items-center gap-1">
+                        <Mail className="h-3.5 w-3.5 text-gray-400" />
+                        <span
+                          className="max-w-[150px] truncate overflow-hidden whitespace-nowrap"
+                          title={customer.email}
+                        >{customer.email}</span>
+                      </div>
+                    )}
+                    {!customer.phone && !customer.email && <span className="text-gray-400">—</span>}
+                  </div>
+                </TableCell>
+                <TableCell className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium text-gray-900 dark:text-white">
+                  <div className="min-w-[200px]">
+                    <div className="mb-1 flex items-center justify-between text-xs">
+                      <span className="text-gray-600 dark:text-gray-400">
+                        {formatCurrency(customer.currentDebt || 0)}
+                      </span>
+                      <DebtStatusBadge
+                        currentDebt={customer.currentDebt}
+                        creditLimit={customer.creditLimit}
+                      />
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-700">
+                      <div
+                        className={`h-1.5 rounded-full transition-all ${
+                          customer.creditLimit > 0 &&
+                          (customer.currentDebt / customer.creditLimit) * 100 >= 100
+                            ? "bg-red-600 dark:bg-red-500"
+                            : customer.creditLimit > 0 &&
+                              (customer.currentDebt / customer.creditLimit) * 100 >= 80
+                            ? "bg-yellow-500 dark:bg-yellow-400"
+                            : "bg-green-500 dark:bg-green-400"
+                        }`}
+                        style={{
+                          width: `${Math.min(
+                            customer.creditLimit > 0
+                              ? (customer.currentDebt / customer.creditLimit) * 100
+                              : 0,
+                            100
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Hạn mức: {formatCurrency(customer.creditLimit)}
+                    </p>
+                  </div>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-sm">
+                  <Badge color={CUSTOMER_STATUS_COLORS[customer.status] as BadgeColor}>
+                    {CUSTOMER_STATUS_LABELS[customer.status]}
+                  </Badge>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-right text-sm font-medium">
+                  <div className="relative flex items-center justify-end gap-1">
+                    {/* Quick View Link */}
+                    <Link
+                      href={`/customers/${customer.id}`}
+                      className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                      title="Xem chi tiết"
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Link>
+
+                    {/* Dropdown Menu */}
+                    <div className="relative">
+                      <Button
+                        onClick={() =>
+                          setOpenDropdownId(
+                            openDropdownId === customer.id ? null : customer.id
+                          )
+                        }
+                        variant="normal"
+                        size="normal"
+                        className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                        title="Thêm thao tác"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+
+                      <Dropdown
+                        isOpen={openDropdownId === customer.id}
+                        onClose={() => setOpenDropdownId(null)}
+                        className="w-56"
+                      >
+                        {/* Tạo đơn hàng */}
+                        <Can permission="create_sales_order">
+                          <DropdownItem
+                            tag="a"
+                            href={`/sales-orders/create?customerId=${customer.id}`}
+                            onItemClick={() => setOpenDropdownId(null)}
+                            className="text-green-600! hover:bg-green-50! dark:text-green-400! dark:hover:bg-green-900/20!"
+                          >
+                            <div className="flex items-center gap-2">
+                              <ShoppingCart className="h-4 w-4" />
+                              <span>Tạo đơn hàng</span>
+                            </div>
+                          </DropdownItem>
+                        </Can>
+
+                        {/* Thu nợ */}
+                        <Can permission="create_payment_receipt">
+                          <DropdownItem
+                            tag="a"
+                            href={`/payment-receipts/create?customerId=${customer.id}`}
+                            onItemClick={() => setOpenDropdownId(null)}
+                            className="text-amber-600! hover:bg-amber-50! dark:text-amber-400! dark:hover:bg-amber-900/20!"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Wallet className="h-4 w-4" />
+                              <span>Thu nợ</span>
+                            </div>
+                          </DropdownItem>
+                        </Can>
+
+                        {/* Chỉnh sửa */}
+                        <Can permission="update_customer">
+                          <DropdownItem
+                            tag="a"
+                            href={`/customers/${customer.id}/edit`}
+                            onItemClick={() => setOpenDropdownId(null)}
+                            className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Edit className="h-4 w-4" />
+                              <span>Chỉnh sửa</span>
+                            </div>
+                          </DropdownItem>
+                        </Can>
+
+                        {/* Xóa */}
+                        {onDelete && (
+                          <Can permission="delete_customer">
+                            <DropdownItem
+                              onClick={() => {
+                                onDelete(customer.id, customer.customerName);
+                                setOpenDropdownId(null);
+                              }}
+                              className="text-red-600! hover:bg-red-50! dark:text-red-400! dark:hover:bg-red-900/20!"
+                            >
+                              <div className="flex items-center gap-2">
+                                <Trash2 className="h-4 w-4" />
+                                <span>Xóa</span>
+                              </div>
+                            </DropdownItem>
+                          </Can>
+                        )}
+                      </Dropdown>
+                    </div>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }

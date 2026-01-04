@@ -1,18 +1,26 @@
 import { z } from "zod";
 
-// 1. Form Tạo/Tính toán (Đơn giản hóa tối đa)
-export const createDebtSchema = z.object({
+// =============================================================================
+// 1. SCHEMA CHO HÀNH ĐỘNG SYNC (SINGLE)
+// =============================================================================
+export const syncDebtSchema = z.object({
   customerId: z.number().int().positive().optional(),
   supplierId: z.number().int().positive().optional(),
-  notes: z.string().max(500).optional(),
   
-  // ✅ SỬA LẠI: Chấp nhận number (bao gồm NaN) hoặc undefined ngay từ đầu
+  // ✅ FIX: Bỏ object { invalid_type_error: ... } đi để tránh lỗi Type
+  year: z.number()
+    .int("Năm phải là số nguyên")
+    .min(2000, "Năm tối thiểu là 2000")
+    .max(2100, "Năm tối đa là 2100"),
+
+  notes: z.string().max(500).optional(),
+
+  // Logic assignedUserId giữ nguyên
   assignedUserId: z.number()
-    .or(z.nan())     // Chấp nhận NaN (do valueAsNumber trả về khi rỗng)
-    .optional()      // Đánh dấu field là optional -> Fix lỗi TypeScript "Required vs Optional"
+    .or(z.nan())
+    .optional()
     .transform((val) => {
-      // Logic: Nếu là NaN, null, undefined hoặc 0 -> chuyển thành undefined
-      if (val === undefined || val === null || Number.isNaN(val)) {
+      if (!val || Number.isNaN(val)) {
         return undefined;
       }
       return val;
@@ -23,13 +31,30 @@ export const createDebtSchema = z.object({
   path: ["customerId"], 
 });
 
-// 2. Form Gửi Email (Giữ nguyên vì vẫn cần)
-export const sendDebtEmailSchema = z.object({
-  recipientName: z.string().min(1, "Tên người nhận"),
-  recipientEmail: z.string().email("Email người nhận không hợp lệ"),
-  message: z.string().optional(),
+// =============================================================================
+// 2. SCHEMA CHO HÀNH ĐỘNG BATCH
+// =============================================================================
+export const syncBatchSchema = z.object({
+  // ✅ FIX: Tương tự, bỏ tham số bên trong z.number()
+  year: z.number()
+    .int("Năm phải là số nguyên")
+    .min(2000, "Năm tối thiểu là 2000")
+    .max(2100, "Năm tối đa là 2100"),
 });
 
-// --- Export Types ---
-export type CreateDebtForm = z.infer<typeof createDebtSchema>;
+// =============================================================================
+// 3. SCHEMA GỬI EMAIL (Giữ nguyên)
+// =============================================================================
+export const sendDebtEmailSchema = z.object({
+  recipientName: z.string().min(1, "Vui lòng nhập tên người nhận"),
+  recipientEmail: z.string().email("Email không hợp lệ"),
+  message: z.string().optional(),
+  cc: z.array(z.string().email()).optional(),
+});
+
+// =============================================================================
+// 4. EXPORT TYPES
+// =============================================================================
+export type SyncDebtForm = z.infer<typeof syncDebtSchema>;
+export type SyncBatchForm = z.infer<typeof syncBatchSchema>;
 export type SendDebtEmailForm = z.infer<typeof sendDebtEmailSchema>;

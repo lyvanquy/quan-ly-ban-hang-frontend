@@ -9,11 +9,10 @@ interface DebtReconciliationState {
   resetFilters: () => void;
   
   // --- Modal State ---
-  // Chỉ còn 2 modal chính
-  isCreateModalOpen: boolean;
-  isEmailModalOpen: boolean;
+  isCreateModalOpen: boolean; // Dùng cho Modal "Tạo / Cập nhật" (SyncSnap/SyncFull)
+  isEmailModalOpen: boolean;  // Dùng cho Modal Gửi Email
   
-  // ID của bản ghi đang được chọn để thao tác (ví dụ: để gửi email)
+  // ID của bản ghi đang được chọn (để gửi email hoặc xem chi tiết)
   selectedId: number | null; 
   
   // --- Modal Actions ---
@@ -24,11 +23,23 @@ interface DebtReconciliationState {
   closeEmailModal: () => void;
 }
 
+// ✅ LOGIC MỚI: Định nghĩa giá trị mặc định cho tất cả bộ lọc
 const DEFAULT_FILTERS: DebtReconciliationParams = {
   page: 1,
   limit: 20,
-  sortBy: "updatedAt", // Sắp xếp theo ngày cập nhật mới nhất
+  search: "",
+  
+  // Mặc định là năm hiện tại. Nếu user xóa năm thì sẽ thành undefined (Xem mới nhất)
+  year: new Date().getFullYear(), 
+  
+  status: undefined, 
+  sortBy: "updatedAt", 
   sortOrder: "desc",
+
+  // ✅ BỔ SUNG CÁC BỘ LỌC MỚI (Để reset hoạt động đúng)
+  assignedUserId: undefined,  // Người phụ trách
+  province: undefined,        // Tỉnh thành
+  type: undefined             // Loại đối tượng (KH/NCC)
 };
 
 export const useDebtReconciliationStore = create<DebtReconciliationState>()(
@@ -42,11 +53,15 @@ export const useDebtReconciliationStore = create<DebtReconciliationState>()(
 
       // Actions
       setFilters: (newFilters) =>
-        set((state) => ({ filters: { ...state.filters, ...newFilters } })),
+        set((state) => ({ 
+           // Merge filter cũ với filter mới
+           filters: { ...state.filters, ...newFilters } 
+        })),
 
+      // Reset về mặc định (bao gồm cả việc xóa tỉnh, loại, phụ trách...)
       resetFilters: () => set({ filters: DEFAULT_FILTERS }),
 
-      // Modals
+      // Modals Logic
       openCreateModal: () => set({ isCreateModalOpen: true }),
       closeCreateModal: () => set({ isCreateModalOpen: false }),
 
@@ -54,9 +69,9 @@ export const useDebtReconciliationStore = create<DebtReconciliationState>()(
       closeEmailModal: () => set({ isEmailModalOpen: false, selectedId: null }),
     }),
     {
-      name: "debt-reconciliation-storage",
+      name: "debt-reconciliation-storage", // Key lưu trong LocalStorage
       storage: createJSONStorage(() => localStorage),
-      // Chỉ lưu filters vào localStorage, không lưu trạng thái modal
+      // Chỉ lưu filters để khi F5 không bị mất trạng thái lọc
       partialize: (state) => ({ filters: state.filters }), 
     }
   )

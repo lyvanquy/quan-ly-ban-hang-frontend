@@ -19,7 +19,6 @@ export default function PaymentVouchersDetailPage() {
     const approveVoucher = useApprovePaymentVoucher();
     const router = useRouter();
 
-    console.log("Ngày chi", voucher.paymentDate, typeof(voucher.paymentDate))
     const handlePrint = async (id: number) => {
         router.push(`/finance/vouchers/${id}/print`);
     };

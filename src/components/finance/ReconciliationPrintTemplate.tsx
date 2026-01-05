@@ -3,7 +3,7 @@ import { format } from 'date-fns';
 import { formatCurrency } from '@/lib/utils';
 
 interface Props {
-  data: any; // Sử dụng Type DebtDetailDTO chuẩn của bạn
+  data: any; 
 }
 
 export const ReconciliationPrintTemplate = React.forwardRef<HTMLDivElement, Props>(({ data }, ref) => {
@@ -11,209 +11,213 @@ export const ReconciliationPrintTemplate = React.forwardRef<HTMLDivElement, Prop
 
   const { info, financials, history, periodName } = data;
 
-  // 1. GỘP DỮ LIỆU: Mua hàng & Thanh toán để hiển thị theo dòng thời gian
-  const allTransactions = [
-    ...(history.orders || []).map((item: any) => ({
-      date: item.orderDate || item.date,
-      code: item.orderCode || item.poCode,
-      desc: item.notes || "Mua hàng / Dịch vụ",
-      increase: Number(item.totalAmount || 0),
-      decrease: 0,
-      type: 'ORDER'
+  // --- 1. CHUẨN BỊ DỮ LIỆU CHI TIẾT (Giống Logic Excel/Word) ---
+  const allItems = [
+    // Lấy chi tiết sản phẩm từ history.products
+    ...(history.products || []).map((p: any) => ({
+      date: p.date,
+      name: p.productName,
+      unit: 'Cái', // Hoặc p.unit
+      qty: p.quantity,
+      price: p.price,
+      amount: p.quantity * p.price, // Thành tiền
+      payment: 0,
+      note: p.orderCode || ''
     })),
-    ...(history.payments || []).map((item: any) => ({
-      date: item.receiptDate || item.paymentDate,
-      code: item.receiptCode || item.voucherCode,
-      desc: item.notes || (item.amount > 0 ? "Thanh toán tiền hàng" : "Hoàn tiền"),
-      increase: 0,
-      decrease: Number(item.amount || 0),
-      type: 'PAYMENT'
+    // Lấy lịch sử thanh toán
+    ...(history.payments || []).map((pay: any) => ({
+      date: pay.receiptDate || pay.paymentDate,
+      name: `Thanh toán (${pay.receiptCode || pay.voucherCode})`,
+      unit: '', qty: '', price: 0,
+      amount: 0,
+      payment: pay.amount,
+      note: pay.notes || ''
     }))
   ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
-  // Tính số dư lũy kế (Running Balance) - Optional
-  let runningBalance = financials.opening;
+  // Biến tính tổng
+  let totalAmount = 0;
+  let totalPayment = 0;
 
   return (
-    <div ref={ref} className="hidden print:block font-serif text-sm text-gray-900 bg-white p-8 max-w-[210mm] mx-auto">
+    <div ref={ref} className="hidden print:block font-serif text-sm text-gray-900 bg-white p-8 max-w-[210mm] mx-auto leading-snug">
       
-      {/* --- 1. HEADER CÔNG TY --- */}
-      <div className="flex gap-4 mb-6 border-b-2 border-gray-800 pb-4">
-        {/* Logo Công Ty (Thay bằng ảnh thật của bạn) */}
-        <div className="w-24 h-24 flex-shrink-0">
+      {/* --- 1. HEADER CÔNG TY (Màu sắc đồng bộ) --- */}
+      <div className="flex gap-4 mb-6 border-b-2 border-gray-300 pb-4">
+        {/* Logo */}
+        <div className="w-24 h-24 flex-shrink-0 flex items-center justify-center">
              {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/images/logo/logo-nobackground.png" alt="Logo" className="w-full h-full object-contain" />
         </div>
         
-        <div className="flex-1">
-            <h2 className="text-xl font-bold text-blue-900 uppercase mb-1">CÔNG TY CỔ PHẦN HÓA SINH NAM VIỆT</h2>
-            <p className="font-semibold">ĐỊA CHỈ:</p>
-            <p>Ấp Phú Thọ C, Xã Phú Thọ, Tam Nông, Đồng Tháp</p>
-            <div className="flex gap-8 mt-1">
-                <p>MST: <span className="font-medium">123456789</span></p>
-                <p>SĐT: <span className="font-medium">0988 490 951</span></p>
-            </div>
-            <p className="mt-1 italic text-xs text-gray-500">Website: hoasinhnamviet.com.vn</p>
+        {/* Thông tin Text */}
+        <div className="flex-1 text-center space-y-1">
+            <h2 className="text-2xl font-bold uppercase" style={{ color: '#008000' }}> {/* Xanh lá đậm */}
+                CÔNG TY CỔ PHẦN HÓA SINH NAM VIỆT
+            </h2>
+            <p className="font-semibold text-base" style={{ color: '#002060' }}> {/* Xanh dương đậm */}
+                Quốc Lộ 30, ấp Đông Mỹ, xã Mỹ Thọ, tỉnh Đồng Tháp
+            </p>
+            <p className="font-bold text-base" style={{ color: '#C00000' }}> {/* Đỏ đậm */}
+                088 635 7788 - 0868 759 588
+            </p>
+            <p className="text-sm" style={{ color: '#002060' }}>
+                TK Lê Trung Thành: 9 75 76 77 88 - NH ACB CN Đồng Tháp
+            </p>
+            <p className="text-sm" style={{ color: '#002060' }}>
+                TK Lê Trung Thành: 09 75 76 77 88 - NH SACOMBANK CN Đồng Tháp
+            </p>
         </div>
       </div>
 
-      {/* --- 2. TIÊU ĐỀ & THÔNG TIN KHÁCH --- */}
-      <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 uppercase">BIÊN BẢN ĐỐI CHIẾU CÔNG NỢ</h1>
-        <p className="text-base font-semibold mt-1 text-gray-700">
+      {/* --- 2. TIÊU ĐỀ --- */}
+      <div className="text-center mb-6">
+        <h1 className="text-2xl font-bold uppercase mb-1" style={{ color: '#FF0000' }}> {/* Đỏ tươi */}
+            ĐỐI CHIẾU CÔNG NỢ KHÁCH HÀNG
+        </h1>
+        <p className="italic text-gray-500 text-xs">
             Năm tài chính: {periodName}
         </p>
-        <p className="italic text-gray-500 text-xs mt-1">
-            (Tính đến ngày {format(new Date(), "dd/MM/yyyy")})
-        </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-x-8 gap-y-2 text-sm">
-        <div className="col-span-2">
-            <span className="font-bold min-w-[120px] inline-block">Khách hàng:</span>
-            <span className="uppercase font-semibold text-lg">{info.name}</span>
-        </div>
-        <div>
-            <span className="font-bold min-w-[120px] inline-block">Mã khách hàng:</span>
-            <span>{info.code}</span>
-        </div>
-        <div>
-            <span className="font-bold min-w-[120px] inline-block">Điện thoại:</span>
-            <span>{info.phone}</span>
-        </div>
-        <div className="col-span-2">
-            <span className="font-bold min-w-[120px] inline-block">Địa chỉ:</span>
-            <span>
-                {info.address} 
-                {info.district && `, ${info.district}`}
-                {info.province && `, ${info.province}`}
-            </span>
+      {/* --- 3. THÔNG TIN KHÁCH HÀNG --- */}
+      <div className="mb-6 ml-2">
+        <div className="grid grid-cols-[130px_1fr] gap-y-1.5">
+            <div className="font-medium">Tên khách hàng:</div>
+            <div className="font-bold text-lg uppercase" style={{ color: '#000000' }}>{info.name}</div>
+            
+            <div className="font-medium">Địa chỉ:</div>
+            <div>{[info.address, info.district, info.province].filter(Boolean).join(', ')}</div>
+            
+            <div className="font-medium">Điện thoại:</div>
+            <div>{info.phone}</div>
         </div>
       </div>
 
-      {/* --- 3. BẢNG TỔNG HỢP (SUMMARY) --- */}
-      <div className="mb-8 border border-gray-300 rounded-sm overflow-hidden">
-          <table className="w-full">
-              <thead className="bg-gray-100 text-gray-700 font-bold border-b border-gray-300">
-                  <tr>
-                      <th className="py-2 px-4 text-center border-r">Nợ đầu kỳ</th>
-                      <th className="py-2 px-4 text-center border-r">Phát sinh tăng (+)</th>
-                      <th className="py-2 px-4 text-center border-r">Phát sinh giảm (-)</th>
-                      <th className="py-2 px-4 text-center bg-gray-200">Dư nợ cuối kỳ (=)</th>
-                  </tr>
-              </thead>
-              <tbody>
-                  <tr className="text-base">
-                      <td className="py-3 px-4 text-right font-medium border-r">{formatCurrency(financials.opening)}</td>
-                      <td className="py-3 px-4 text-right border-r">{formatCurrency(financials.increase)}</td>
-                      <td className="py-3 px-4 text-right border-r">
-                          {formatCurrency(financials.payment + financials.return + financials.adjustment)}
-                      </td>
-                      <td className="py-3 px-4 text-right font-bold text-lg bg-gray-50">
-                          {formatCurrency(financials.closing)}
-                      </td>
-                  </tr>
-              </tbody>
-          </table>
-      </div>
-
-      {/* --- 4. BẢNG CHI TIẾT (DETAILED TRANSACTIONS) --- */}
-      <h3 className="font-bold text-gray-800 mb-2 border-b border-gray-200 inline-block">CHI TIẾT GIAO DỊCH</h3>
-      <table className="w-full border-collapse border border-gray-300 text-xs mb-8">
+      {/* --- 4. BẢNG CHI TIẾT (Cấu trúc mới) --- */}
+      <table className="w-full border-collapse border border-gray-400 text-xs mb-6">
         <thead>
-            <tr className="bg-blue-50 text-blue-900 font-bold uppercase">
-                <th className="border border-gray-300 py-2 px-2 w-10 text-center">STT</th>
-                <th className="border border-gray-300 py-2 px-2 w-24">Ngày</th>
-                <th className="border border-gray-300 py-2 px-2 w-32">Số chứng từ</th>
-                <th className="border border-gray-300 py-2 px-2">Diễn giải</th>
-                <th className="border border-gray-300 py-2 px-2 w-28 text-right">Ghi nợ (Mua)</th>
-                <th className="border border-gray-300 py-2 px-2 w-28 text-right">Ghi có (Trả)</th>
-                <th className="border border-gray-300 py-2 px-2 w-32 text-right">Lũy kế</th>
+            {/* Header nền Vàng, chữ Xanh đậm */}
+            <tr className="uppercase font-bold text-center h-10" style={{ backgroundColor: '#FFFF00', color: '#002060' }}>
+                <th className="border border-gray-400 w-8">STT</th>
+                <th className="border border-gray-400 w-20">Ngày</th>
+                <th className="border border-gray-400">Tên Sản Phẩm</th>
+                <th className="border border-gray-400 w-10">ĐVT</th>
+                <th className="border border-gray-400 w-10">SL</th>
+                <th className="border border-gray-400 w-20">Giá</th>
+                <th className="border border-gray-400 w-24">Thành tiền</th>
+                <th className="border border-gray-400 w-24">Thanh toán</th>
+                <th className="border border-gray-400 w-24">Ghi Chú</th>
             </tr>
         </thead>
         <tbody>
-            {/* Dòng số dư đầu kỳ */}
-            <tr className="bg-gray-50 font-medium">
-                <td className="border border-gray-300 py-2 px-2 text-center">-</td>
-                <td className="border border-gray-300 py-2 px-2 text-center">01/01/{periodName}</td>
-                <td className="border border-gray-300 py-2 px-2 text-center">---</td>
-                <td className="border border-gray-300 py-2 px-2">Số dư đầu kỳ</td>
-                <td className="border border-gray-300 py-2 px-2 text-right">
+            {/* Dòng Nợ đầu kỳ */}
+            <tr className="h-8">
+                <td className="border border-gray-400 text-center">-</td>
+                <td className="border border-gray-400 text-center text-gray-500 italic">01/01</td>
+                <td className="border border-gray-400 px-2 font-bold italic text-center" style={{ color: '#FF0000' }}>Nợ Đầu Kỳ</td>
+                <td className="border border-gray-400"></td>
+                <td className="border border-gray-400"></td>
+                <td className="border border-gray-400"></td>
+                <td className="border border-gray-400 px-2 text-right font-medium">
                     {financials.opening > 0 ? formatCurrency(financials.opening) : '-'}
                 </td>
-                <td className="border border-gray-300 py-2 px-2 text-right">
+                <td className="border border-gray-400 px-2 text-right font-medium">
                      {financials.opening < 0 ? formatCurrency(Math.abs(financials.opening)) : '-'}
                 </td>
-                <td className="border border-gray-300 py-2 px-2 text-right font-bold">
-                    {formatCurrency(financials.opening)}
-                </td>
+                <td className="border border-gray-400"></td>
             </tr>
 
-            {/* Danh sách giao dịch */}
-            {allTransactions.length > 0 ? (
-                allTransactions.map((item, index) => {
-                    // Cộng dồn lũy kế
-                    runningBalance += (item.increase - item.decrease);
+            {/* Loop dữ liệu */}
+            {allItems.length > 0 ? (
+                allItems.map((item, index) => {
+                    totalAmount += Number(item.amount);
+                    totalPayment += Number(item.payment);
                     
                     return (
-                        <tr key={index} className="hover:bg-gray-50">
-                            <td className="border border-gray-300 py-2 px-2 text-center">{index + 1}</td>
-                            <td className="border border-gray-300 py-2 px-2 text-center">
+                        <tr key={index} className="h-8 hover:bg-gray-50">
+                            <td className="border border-gray-400 text-center">{index + 1}</td>
+                            <td className="border border-gray-400 text-center">
                                 {format(new Date(item.date), 'dd/MM/yyyy')}
                             </td>
-                            <td className="border border-gray-300 py-2 px-2 font-medium">{item.code}</td>
-                            <td className="border border-gray-300 py-2 px-2">{item.desc}</td>
-                            <td className="border border-gray-300 py-2 px-2 text-right">
-                                {item.increase > 0 ? formatCurrency(item.increase) : '-'}
+                            <td className="border border-gray-400 px-2 font-medium">
+                                {item.name}
                             </td>
-                            <td className="border border-gray-300 py-2 px-2 text-right">
-                                {item.decrease > 0 ? formatCurrency(item.decrease) : '-'}
+                            <td className="border border-gray-400 text-center">{item.unit}</td>
+                            <td className="border border-gray-400 text-center">{item.qty}</td>
+                            <td className="border border-gray-400 px-2 text-right">
+                                {item.price ? formatCurrency(item.price) : ''}
                             </td>
-                            <td className="border border-gray-300 py-2 px-2 text-right text-gray-600">
-                                {formatCurrency(runningBalance)}
+                            <td className="border border-gray-400 px-2 text-right">
+                                {item.amount > 0 ? formatCurrency(item.amount) : '-'}
+                            </td>
+                            <td className="border border-gray-400 px-2 text-right">
+                                {item.payment > 0 ? formatCurrency(item.payment) : '-'}
+                            </td>
+                            <td className="border border-gray-400 px-1 text-center text-[10px] text-gray-500">
+                                {item.note}
                             </td>
                         </tr>
                     );
                 })
             ) : (
                 <tr>
-                    <td colSpan={7} className="border border-gray-300 py-8 text-center text-gray-400 italic">
-                        Không có giao dịch phát sinh trong kỳ này
+                    <td colSpan={9} className="border border-gray-400 py-8 text-center text-gray-400 italic">
+                        Không có giao dịch phát sinh
                     </td>
                 </tr>
             )}
 
-            {/* Dòng tổng cộng */}
-            <tr className="bg-gray-100 font-bold text-gray-900">
-                <td colSpan={4} className="border border-gray-300 py-2 px-4 text-center uppercase">Tổng cộng phát sinh</td>
-                <td className="border border-gray-300 py-2 px-2 text-right">{formatCurrency(financials.increase)}</td>
-                <td className="border border-gray-300 py-2 px-2 text-right">
-                    {formatCurrency(financials.payment + financials.return + financials.adjustment)}
+            {/* Dòng Tổng */}
+            <tr className="h-9 font-bold bg-gray-50">
+                <td colSpan={6} className="border border-gray-400 text-center uppercase">Tổng</td>
+                <td className="border border-gray-400 px-2 text-right">{formatCurrency(totalAmount)}</td>
+                <td className="border border-gray-400 px-2 text-right">{formatCurrency(totalPayment)}</td>
+                <td className="border border-gray-400"></td>
+            </tr>
+
+            {/* Dòng Tổng nợ trong kỳ */}
+            <tr className="h-9">
+                <td colSpan={6} className="border border-gray-400 text-center font-medium">Tổng nợ trong kỳ</td>
+                <td colSpan={2} className="border border-gray-400 px-2 text-center font-bold">
+                    {formatCurrency(totalAmount - totalPayment)}
                 </td>
-                <td className="border border-gray-300 py-2 px-2 text-right text-blue-700 text-sm">
+                <td className="border border-gray-400"></td>
+            </tr>
+
+            {/* Dòng Tổng nợ phải thu */}
+            <tr className="h-10 text-base">
+                <td colSpan={6} className="border border-gray-400 text-center font-bold" style={{ color: '#FF0000' }}>
+                    Tổng nợ phải thu
+                </td>
+                <td colSpan={2} className="border border-gray-400 px-2 text-center font-bold text-lg" style={{ color: '#FF0000' }}>
                     {formatCurrency(financials.closing)}
                 </td>
+                <td className="border border-gray-400"></td>
             </tr>
         </tbody>
       </table>
 
-      {/* --- 5. CHỮ KÝ --- */}
-      <div className="grid grid-cols-2 gap-12 mt-12 mb-12 page-break-inside-avoid">
-          <div className="text-center">
-              <p className="font-bold uppercase mb-1">Đại diện khách hàng</p>
-              <p className="italic text-xs mb-16">(Ký và ghi rõ họ tên)</p>
-              <p className="font-bold">{info.name}</p>
+      {/* --- 5. FOOTER (Ngày tháng & 3 Bên Ký) --- */}
+      <div className="mt-4">
+          <div className="flex justify-end mb-4 italic text-xs">
+              <p>Ngày {format(new Date(), 'dd')} tháng {format(new Date(), 'MM')} năm {format(new Date(), 'yyyy')}</p>
           </div>
-          <div className="text-center">
-              <p className="italic text-xs mb-1">Ngày ..... tháng ..... năm 20...</p>
-              <p className="font-bold uppercase mb-1">Đại diện công ty</p>
-              <p className="italic text-xs mb-16">(Ký và đóng dấu)</p>
-              <p className="font-bold uppercase">Giám Đốc</p>
-          </div>
-      </div>
 
-      <div className="text-center text-xs text-gray-400 mt-8 pt-4 border-t border-gray-100">
-          In từ hệ thống Quản lý ERP Nam Việt lúc {format(new Date(), "HH:mm dd/MM/yyyy")}
+          <div className="grid grid-cols-3 gap-4 text-center">
+              <div>
+                  <p className="font-bold uppercase text-sm mb-1">Khách hàng</p>
+                  <p className="italic text-xs text-gray-500 mb-24">(Ký và ghi rõ họ tên)</p>
+              </div>
+              <div>
+                  <p className="font-bold uppercase text-sm mb-1">Đại diện công ty</p>
+                  <p className="italic text-xs text-gray-500 mb-24">(Ký và đóng dấu)</p>
+              </div>
+              <div>
+                  <p className="font-bold uppercase text-sm mb-1">Người lập phiếu</p>
+                  <p className="italic text-xs text-gray-500 mb-24">(Ký và ghi rõ họ tên)</p>
+              </div>
+          </div>
       </div>
     </div>
   );

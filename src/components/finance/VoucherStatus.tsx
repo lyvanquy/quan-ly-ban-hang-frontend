@@ -117,20 +117,24 @@ export function VoucherTypeBadge({ voucherType, size = "md" }: VoucherTypeBadgeP
 interface PaymentMethodBadgeProps {
   paymentMethod: string;
   size?: "sm" | "md" | "lg";
+  bankName?: string;
 }
 
 export function PaymentMethodBadge({
   paymentMethod,
   size = "md",
+  bankName,
 }: PaymentMethodBadgeProps) {
-  const methodConfig: Record<string, { label: string; color: string }> = {
+  const methodConfig: Record<string, { label: string; color: string; emoji: string }> = {
     cash: {
       label: "Tiền mặt",
       color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
+      emoji: "💵",
     },
     transfer: {
       label: "Chuyển khoản",
       color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+      emoji: "🏦",
     },
   };
 
@@ -138,9 +142,14 @@ export function PaymentMethodBadge({
 
   return (
     <span
-      className={`inline-flex items-center rounded-full font-medium ${config.color} ${sizeClasses[size]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-medium ${config.color} ${sizeClasses[size]}`}
     >
-      {config.label}
+      <span className="text-lg">{config.emoji}</span>
+      {bankName && paymentMethod === 'transfer' && (
+        <span className="text-xs">
+          {bankName}
+        </span>
+      )}
     </span>
   );
 }

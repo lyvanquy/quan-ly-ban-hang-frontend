@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Create Payment Voucher Page
- * Tạo phiếu chi mới
- */
-
 import React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCreatePaymentVoucher } from "@/hooks/api";

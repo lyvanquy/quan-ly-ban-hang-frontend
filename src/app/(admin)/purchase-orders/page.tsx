@@ -58,6 +58,10 @@ import { formatCurrency } from "@/lib/utils";
 import CancelModal from "@/components/ui/modal/CancelModal";
 import { getStatusInfo } from "@/lib/purchaseOrder";
 import Button from "@/components/ui/button/Button";
+import {
+  FinancialCard,
+  ClassicCard,
+} from "@/components/ui/card/StatCards";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx";
 import { format } from "date-fns";
@@ -334,176 +338,46 @@ export default function PurchaseOrdersPage() {
       {/* Statistics Cards */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
         {/* Total Purchase Orders */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-          {isLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-          ) : (
-            <>
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    Tổng đơn
-                  </p>
-                  <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
-                    {stats.total}
-                  </p>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                  <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <ShoppingCart className="h-7 w-7 text-blue-600 dark:text-blue-400" strokeWidth={2} />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">
-                  Tổng số đơn đặt hàng
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <FinancialCard
+          title="Tổng đơn"
+          value={stats.total}
+          icon={ShoppingCart}
+          color="blue"
+          description="đơn hàng"
+          isLoading={isLoading}
+        />
 
         {/* Pending */}
-        <div
-          onClick={() => setStatusFilter("pending")}
-          className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-yellow-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-yellow-950 cursor-pointer"
-        >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-500/10 rounded-full blur-3xl -z-0" />
-          {isLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-          ) : (
-            <>
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    Chờ duyệt
-                  </p>
-                  <p className="mt-3 text-3xl font-bold text-yellow-600 dark:text-yellow-400 transition-all duration-300 group-hover:scale-110">
-                    {stats.pending}
-                  </p>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-0 bg-yellow-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                  <div className="relative border-2 border-yellow-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <Clock className="h-7 w-7 text-yellow-600 dark:text-yellow-400" strokeWidth={2} />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-yellow-200 dark:border-yellow-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">
-                  Đơn chờ phê duyệt
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <ClassicCard
+          title="Chờ duyệt"
+          value={stats.pending}
+          icon={Clock}
+          color="yellow"
+        />
 
         {/* Approved */}
-        <div
-          onClick={() => setStatusFilter("approved")}
-          className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-green-950 cursor-pointer"
-        >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
-          {isLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-          ) : (
-            <>
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    Đã duyệt
-                  </p>
-                  <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">
-                    {stats.approved}
-                  </p>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                  <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <CheckCircle2 className="h-7 w-7 text-green-600 dark:text-green-400" strokeWidth={2} />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">
-                  Đơn đã được phê duyệt
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <ClassicCard
+          title="Đã duyệt"
+          value={stats.approved}
+          icon={CheckCircle2}
+          color="green"
+        />
 
         {/* Received */}
-        <div
-          onClick={() => setStatusFilter("received")}
-          className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-purple-950 cursor-pointer"
-        >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
-          {isLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-          ) : (
-            <>
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    Đã nhận
-                  </p>
-                  <p className="mt-3 text-3xl font-bold text-purple-600 dark:text-purple-400 transition-all duration-300 group-hover:scale-110">
-                    {stats.received}
-                  </p>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-0 bg-purple-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                  <div className="relative border-2 border-purple-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <PackageCheck className="h-7 w-7 text-purple-600 dark:text-purple-400" strokeWidth={2} />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-purple-200 dark:border-purple-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">
-                  Đơn đã nhận hàng
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <ClassicCard
+          title="Đã nhận"
+          value={stats.received}
+          icon={PackageCheck}
+          color="blue"
+        />
 
         {/* Cancelled */}
-        <div
-          onClick={() => setStatusFilter("cancelled")}
-          className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-red-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-red-950 cursor-pointer"
-        >
-          <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-3xl -z-0" />
-          {isLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-          ) : (
-            <>
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                    Đã hủy
-                  </p>
-                  <p className="mt-3 text-3xl font-bold text-red-600 dark:text-red-400 transition-all duration-300 group-hover:scale-110">
-                    {stats.cancelled}
-                  </p>
-                </div>
-                <div className="relative">
-                  <div className="absolute inset-0 bg-red-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                  <div className="relative border-2 border-red-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <XCircle className="h-7 w-7 text-red-600 dark:text-red-400" strokeWidth={2} />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-4 pt-4 border-t border-red-200 dark:border-red-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">
-                  Đơn đã bị hủy
-                </p>
-              </div>
-            </>
-          )}
-        </div>
+        <ClassicCard
+          title="Đã hủy"
+          value={stats.cancelled}
+          icon={XCircle}
+          color="red"
+        />
       </div>
 
 

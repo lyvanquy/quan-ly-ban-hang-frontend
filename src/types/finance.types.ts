@@ -131,7 +131,6 @@ export interface PaymentVoucherFilters {
   isPosted?: boolean;
   fromDate?: string;
   toDate?: string;
-  search?: string;
 }
 
 // Payment Voucher Statistics

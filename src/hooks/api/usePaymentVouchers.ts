@@ -1,8 +1,3 @@
-/**
- * Payment Vouchers API Hooks
- * React Query hooks for payment vouchers (phiếu chi)
- */
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import type {
@@ -23,7 +18,6 @@ import { toast } from "react-hot-toast";
 // =====================================================
 // QUERY KEYS
 // =====================================================
-
 export const paymentVoucherKeys = {
   all: ["payment-vouchers"] as const,
   lists: () => [...paymentVoucherKeys.all, "list"] as const,
@@ -38,10 +32,7 @@ export const paymentVoucherKeys = {
 // =====================================================
 // QUERY HOOKS
 // =====================================================
-
-/**
- * Get payment vouchers list with filters
- */
+// Get payment vouchers list with filters
 export function usePaymentVouchers(
   filters?: PaymentVoucherFilters & PaginationParams
 ) {
@@ -58,9 +49,7 @@ export function usePaymentVouchers(
   });
 }
 
-/**
- * Get single payment voucher by ID
- */
+// Get single payment voucher by ID
 export function usePaymentVoucher(id: number) {
   return useQuery({
     queryKey: paymentVoucherKeys.detail(id),
@@ -74,9 +63,7 @@ export function usePaymentVoucher(id: number) {
   });
 }
 
-/**
- * Get supplier payment vouchers
- */
+// Get supplier payment vouchers
 export function useSupplierPaymentVouchers(
   supplierId: number,
   filters?: PaginationParams
@@ -103,31 +90,10 @@ export function useSupplierPaymentVouchers(
   });
 }
 
-/**
- * Get payment voucher statistics
- */
-export function usePaymentVoucherStatistics(filters?: PaymentVoucherFilters) {
-  return useQuery({
-    queryKey: paymentVoucherKeys.statistics(filters),
-    queryFn: async () => {
-      const response = await api.get<ApiResponse<PaymentVoucherStatistics>>(
-        "/payment-vouchers/statistics",
-        {
-          params: filters,
-        }
-      );
-      return response.data;
-    },
-  });
-}
-
 // =====================================================
 // MUTATION HOOKS
 // =====================================================
-
-/**
- * Create new payment voucher
- */
+// Create new payment voucher
 export function useCreatePaymentVoucher() {
   const queryClient = useQueryClient();
 
@@ -154,9 +120,7 @@ export function useCreatePaymentVoucher() {
   });
 }
 
-/**
- * Update payment voucher
- */
+// Update payment voucher
 export function useUpdatePaymentVoucher() {
   const queryClient = useQueryClient();
 
@@ -192,10 +156,8 @@ export function useUpdatePaymentVoucher() {
   });
 }
 
-/**
- * Approve payment voucher
- * CRITICAL: This will update supplier debt and cash fund
- */
+// Approve payment voucher
+// CRITICAL: This will update supplier debt and cash fund
 export function useApprovePaymentVoucher() {
   const queryClient = useQueryClient();
 
@@ -235,9 +197,7 @@ export function useApprovePaymentVoucher() {
   });
 }
 
-/**
- * Delete payment voucher (only if not approved)
- */
+// Delete payment voucher (only if not approved)
 export function useDeletePaymentVoucher() {
   const queryClient = useQueryClient();
 
@@ -263,9 +223,7 @@ export function useDeletePaymentVoucher() {
   });
 }
 
-/**
- * Bulk delete payment vouchers
- */
+// Bulk delete payment vouchers
 export function useBulkDeletePaymentVouchers() {
   const queryClient = useQueryClient();
 
@@ -292,9 +250,7 @@ export function useBulkDeletePaymentVouchers() {
   });
 }
 
-/**
- * Print voucher as PDF
- */
+// Print voucher as PDF
 export function usePrintVoucher() {
   return useMutation({
     mutationFn: async (id: number) => {
@@ -322,37 +278,3 @@ export function usePrintVoucher() {
   });
 }
 
-/**
- * Export vouchers to Excel
- */
-export function useExportVouchers() {
-  return useMutation({
-    mutationFn: async (filters?: PaymentVoucherFilters) => {
-      const response = await api.get("/payment-vouchers/export", {
-        params: filters,
-        responseType: "blob",
-      });
-
-      // Create blob and download
-      const blob = new Blob([response as any], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `danh-sach-phieu-chi-${new Date().getTime()}.xlsx`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
-      return response;
-    },
-    onSuccess: () => {
-      toast.success("Đang tải xuống file Excel...");
-    },
-    onError: (error: any) => {
-      toast.error(
-        error?.response?.data?.message || "Export Excel thất bại!"
-      );
-    },
-  });
-}

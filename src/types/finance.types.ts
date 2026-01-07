@@ -2,8 +2,6 @@ import type { BaseEntity } from "./common.types";
 import type { Customer } from "./customer.types";
 import type { User } from "./user.types";
 
-
-//types finance.types.ts
 // Receipt Type
 export type ReceiptType = "sales" | "debt_collection" | "refund" | "other";
 
@@ -67,7 +65,6 @@ export interface PaymentReceiptStatistics {
 // =====================================================
 // PAYMENT VOUCHERS (Phiếu chi)
 // =====================================================
-
 // Voucher Type
 export type VoucherType = "salary" | "operating_cost" | "supplier_payment" | "refund" | "other";
 
@@ -92,18 +89,6 @@ export interface PaymentVoucher extends BaseEntity {
   notes?: string;
   createdBy: number;
   creator?: User;
-}
-
-// Create Payment Voucher DTO
-export interface CreatePaymentVoucherDto {
-  voucherType: VoucherType;
-  supplierId?: number;
-  expenseAccount?: string;
-  amount: number;
-  paymentMethod: VoucherPaymentMethod;
-  bankName?: string;
-  paymentDate: string;
-  notes?: string;
 }
 
 // Update Payment Voucher DTO

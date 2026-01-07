@@ -7,13 +7,13 @@ import type {
 } from "@/types/common.types";
 import type {
   PaymentVoucher,
-  CreatePaymentVoucherDto,
   UpdatePaymentVoucherDto,
   ApproveVoucherDto,
   PaymentVoucherFilters,
   PaymentVoucherStatistics,
 } from "@/types/finance.types";
 import { toast } from "react-hot-toast";
+import { PaymentVoucherFormData } from "@/lib/validations";
 
 // =====================================================
 // QUERY KEYS
@@ -57,7 +57,7 @@ export function usePaymentVoucher(id: number) {
       const response = await api.get<ApiResponse<PaymentVoucher>>(
         `/payment-vouchers/${id}`
       );
-      return response.data;
+      return response;
     },
     enabled: !!id,
   });
@@ -98,7 +98,7 @@ export function useCreatePaymentVoucher() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: CreatePaymentVoucherDto) => {
+    mutationFn: async (data: PaymentVoucherFormData) => {
       const response = await api.post<ApiResponse<PaymentVoucher>>(
         "/payment-vouchers",
         data
@@ -114,7 +114,7 @@ export function useCreatePaymentVoucher() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Tạo phiếu chi thất bại!"
+        error?.error?.message || "Tạo phiếu chi thất bại!"
       );
     },
   });
@@ -150,14 +150,13 @@ export function useUpdatePaymentVoucher() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Cập nhật phiếu chi thất bại!"
+        error?.error?.message || "Cập nhật phiếu chi thất bại!"
       );
     },
   });
 }
 
 // Approve payment voucher
-// CRITICAL: This will update supplier debt and cash fund
 export function useApprovePaymentVoucher() {
   const queryClient = useQueryClient();
 
@@ -191,7 +190,85 @@ export function useApprovePaymentVoucher() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Phê duyệt phiếu chi thất bại!"
+        error?.error?.message || "Phê duyệt phiếu chi thất bại!"
+      );
+    },
+  });
+}
+
+// Post (Record) payment voucher - Update cash fund and debts
+// CRITICAL: This will update cash fund and supplier/salary data
+export function usePostPaymentVoucher() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: number;
+      data?: { notes?: string };
+    }) => {
+      const response = await api.post<ApiResponse<PaymentVoucher>>(
+        `/payment-vouchers/${id}/post`,
+        data || {}
+      );
+      return response.data;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: paymentVoucherKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: paymentVoucherKeys.detail(variables.id),
+      });
+      queryClient.invalidateQueries({
+        queryKey: paymentVoucherKeys.statistics(),
+      });
+
+      // IMPORTANT: Invalidate dependent queries (cash fund, supplier debt, salary)
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-fund"] });
+      queryClient.invalidateQueries({ queryKey: ["salary"] });
+
+      toast.success("Ghi sổ phiếu chi thành công!");
+    },
+    onError: (error: any) => {
+      toast.error(
+        error?.error?.message || "Ghi sổ phiếu chi thất bại!"
+      );
+    },
+  });
+}
+
+// Unpost (Revert) payment voucher - Revert posted status
+export function useUnpostPaymentVoucher() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const response = await api.delete<ApiResponse<PaymentVoucher>>(
+        `/payment-vouchers/${id}/unpost`
+      );
+      return response.data;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: paymentVoucherKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: paymentVoucherKeys.detail(variables),
+      });
+      queryClient.invalidateQueries({
+        queryKey: paymentVoucherKeys.statistics(),
+      });
+
+      // IMPORTANT: Invalidate dependent queries
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-fund"] });
+      queryClient.invalidateQueries({ queryKey: ["salary"] });
+
+      toast.success("Bỏ ghi sổ phiếu chi thành công!");
+    },
+    onError: (error: any) => {
+      toast.error(
+        error?.error?.message || "Bỏ ghi sổ phiếu chi thất bại!"
       );
     },
   });
@@ -217,7 +294,7 @@ export function useDeletePaymentVoucher() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Xóa phiếu chi thất bại!"
+        error?.error?.message || "Xóa phiếu chi thất bại!"
       );
     },
   });
@@ -244,37 +321,41 @@ export function useBulkDeletePaymentVouchers() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Xóa phiếu chi thất bại!"
+        error?.error?.message || "Xóa phiếu chi thất bại!"
       );
     },
   });
 }
 
-// Print voucher as PDF
-export function usePrintVoucher() {
+// Bulk post payment vouchers
+export function useBulkPostPaymentVouchers() {
+  const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: async (id: number) => {
-      const response = await api.get(`/payment-vouchers/${id}/print`, {
-        responseType: "blob",
-      });
-
-      // Create blob and download
-      const blob = new Blob([response as any], { type: "application/pdf" });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `phieu-chi-${id}.pdf`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
-      return response;
+    mutationFn: async (ids: number[]) => {
+      const response = await api.post<ApiResponse<void>>(
+        "/payment-vouchers/bulk-post",
+        { ids }
+      );
+      return response.data;
     },
     onSuccess: () => {
-      toast.success("Đang tải xuống phiếu chi...");
+      queryClient.invalidateQueries({ queryKey: paymentVoucherKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: paymentVoucherKeys.statistics(),
+      });
+
+      // IMPORTANT: Invalidate dependent queries
+      queryClient.invalidateQueries({ queryKey: ["suppliers"] });
+      queryClient.invalidateQueries({ queryKey: ["cash-fund"] });
+      queryClient.invalidateQueries({ queryKey: ["salary"] });
+
+      toast.success("Ghi sổ phiếu chi thành công!");
     },
     onError: (error: any) => {
-      toast.error(error?.response?.data?.message || "In phiếu chi thất bại!");
+      toast.error(
+        error?.error?.message || "Ghi sổ phiếu chi thất bại!"
+      );
     },
   });
 }
-

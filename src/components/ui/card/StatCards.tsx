@@ -14,6 +14,7 @@ export interface StatCardProps {
   chartData?: any[];
   items?: { label: string; value: string | number; color?: string }[];
   isLoading?: boolean;
+  onClick?: () => void; // Thêm onClick handler
 }
 
 const COLORS = {
@@ -84,7 +85,7 @@ export const ProgressCard: React.FC<StatCardProps> = ({ title, value, subValue, 
 };
 
 // --- Variant 3: Financial Summary ---
-export const FinancialCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, color = 'blue', description, isLoading = false }) => {
+export const FinancialCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, color = 'blue', description, isLoading = false, onClick }) => {
     const styles = COLORS[color];
     
     if (isLoading) {
@@ -106,7 +107,10 @@ export const FinancialCard: React.FC<StatCardProps> = ({ title, value, icon: Ico
     }
     
     return (
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-full">
+        <div 
+          onClick={onClick}
+          className={`bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-full ${onClick ? 'cursor-pointer hover:shadow-md transition-shadow' : ''}`}
+        >
             <div className="p-5 flex-1">
                 <div className="flex items-center gap-3 mb-3">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center ${styles.bg} ${styles.text}`}>
@@ -119,9 +123,11 @@ export const FinancialCard: React.FC<StatCardProps> = ({ title, value, icon: Ico
                 </div>
                 {description && <div className="mt-1 text-xs text-gray-400">{description}</div>}
             </div>
-            <div className={`px-5 py-3 ${styles.bg} border-t ${styles.border} flex justify-between items-center`}>
+            <div 
+              className={`px-5 py-3 ${styles.bg} border-t ${styles.border} flex justify-between items-center ${onClick ? 'cursor-pointer group' : ''}`}
+            >
                 <span className={`text-xs font-semibold ${styles.text}`}>Xem chi tiết</span>
-                <ArrowUpRight size={14} className={styles.text} />
+                <ArrowUpRight size={14} className={`${styles.text} ${onClick ? 'group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform' : ''}`} />
             </div>
         </div>
     );

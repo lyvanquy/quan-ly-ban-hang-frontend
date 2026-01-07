@@ -5,13 +5,14 @@ import Button from "../button/Button";
 interface ConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: (notes?: string) => void;
   title?: string;
   message: string;
   confirmText?: string;
   cancelText?: string;
-  variant?: "danger" | "warning" | "info";
+  variant?: "danger" | "warning" | "info" | "success";
   isLoading?: boolean;
+  showNotes?: boolean; // Thêm prop để hiển thị input notes
 }
 
 export default function ConfirmDialog({
@@ -24,16 +25,25 @@ export default function ConfirmDialog({
   cancelText = "Hủy",
   variant = "danger",
   isLoading = false,
+  showNotes = false,
 }: ConfirmDialogProps) {
+  const [notes, setNotes] = React.useState("");
+
   if (!isOpen) return null;
 
   const handleConfirm = () => {
-    onConfirm();
+    onConfirm(notes);
+    setNotes(""); // Reset sau khi confirm
+  };
+
+  const handleClose = () => {
+    setNotes(""); // Reset khi đóng
+    onClose();
   };
 
   const handleBackdropClick = (e: React.MouseEvent) => {
     if (e.target === e.currentTarget && !isLoading) {
-      onClose();
+      handleClose();
     }
   };
 
@@ -51,6 +61,11 @@ export default function ConfirmDialog({
     info: {
       icon: "text-blue-600 dark:text-blue-500",
       iconBg: "bg-blue-100 dark:bg-blue-900/20",
+      button: "primary" as const,
+    },
+    success: {
+      icon: "text-green-600 dark:text-green-500",
+      iconBg: "bg-green-100 dark:bg-green-900/20",
       button: "primary" as const,
     },
   };
@@ -77,7 +92,7 @@ export default function ConfirmDialog({
           </div>
           {!isLoading && (
             <button
-              onClick={onClose}
+              onClick={handleClose}
               className="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-800"
               type="button"
             >
@@ -88,15 +103,32 @@ export default function ConfirmDialog({
 
         {/* Message */}
         <div className="mb-6 ml-14">
-          <p className="text-sm text-gray-600 dark:text-gray-400">{message}</p>
+          <p className="whitespace-pre-wrap text-sm text-gray-600 dark:text-gray-400">{message}</p>
         </div>
+
+        {/* Notes Input (Optional) */}
+        {showNotes && (
+          <div className="mb-6 ml-14">
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Ghi chú (tùy chọn)
+            </label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Nhập ghi chú..."
+              disabled={isLoading}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              rows={3}
+            />
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex justify-end gap-3">
           <Button
             type="button"
             variant="outline"
-            onClick={onClose}
+            onClick={handleClose}
             disabled={isLoading}
           >
             {cancelText}

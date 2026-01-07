@@ -2,7 +2,7 @@
 
 import { usePaymentVoucher } from "@/hooks";
 import { formatCurrency, formatDate, formatDateFull } from "@/lib/utils";
-import { PaymentVoucher } from "@/types";
+import { ApiResponse, PaymentVoucher } from "@/types";
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -27,7 +27,8 @@ export default function PaymentVoucherPrintPage() {
     const printRef = useRef<HTMLDivElement>(null);
 
     const { data: response, isLoading } = usePaymentVoucher(voucherId);
-    const voucher = response as unknown as PaymentVoucher;
+    const dataWrapper = response as unknown as ApiResponse<PaymentVoucher>;
+    const voucher = dataWrapper?.data;
 
     const handlePrint = useReactToPrint({
         contentRef: printRef,  

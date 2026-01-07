@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import {
   usePaymentVouchers,
   useApprovePaymentVoucher,
+  usePostPaymentVoucher,
   useDeletePaymentVoucher,
+  useBulkPostPaymentVouchers,
 } from "@/hooks/api";
 import type { VoucherType, VoucherPaymentMethod, ApiResponse, PaymentVoucher } from "@/types";
 import VoucherStatus, {
@@ -13,6 +15,7 @@ import VoucherStatus, {
   PaymentMethodBadge,
 } from "@/components/finance/VoucherStatus";
 import Button from "@/components/ui/button/Button";
+import PendingBubble from "@/components/ui/PendingBubble";
 import { Can } from "@/components/auth/Can";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
@@ -38,6 +41,7 @@ import {
   FileCheck,
   X,
   MoreVertical,
+  Edit,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { format } from "date-fns";
@@ -63,18 +67,24 @@ export default function PaymentVouchersPage() {
   const [toDate, setToDate] = useState("");
 
   const [selectedVouchers, setSelectedVouchers] = useState<number[]>([]);
-  const [isPostingBulk, setIsPostingBulk] = useState(false);
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
+  const [showPostDialog, setShowPostDialog] = useState(false);
+  const [showBulkPostDialog, setShowBulkPostDialog] = useState(false);
   const [selectedVoucher, setSelectedVoucher] = useState<{ id: number; voucherCode: string } | null>(null);
 
   // Fetch vouchers
   const { data: voucherWrapper, isLoading } = usePaymentVouchers({
     page,
     limit,
+    sortBy: "approvedAt",
+    sortOrder: "asc",
     ...(debouncedSearch && { search: debouncedSearch }),
     ...(voucherTypeFilter !== "all" && { voucherType: voucherTypeFilter }),
     ...(paymentMethodFilter !== "all" && { paymentMethod: paymentMethodFilter }),
+    ...(approvalStatusFilter !== "all" && { approvalStatus: approvalStatusFilter }),
+    ...(postedStatusFilter !== "all" && { postedStatus: postedStatusFilter }),
     ...(fromDate && { fromDate: fromDate }),
     ...(toDate && { toDate: toDate }),
   });
@@ -104,18 +114,42 @@ export default function PaymentVouchersPage() {
   }, [debouncedSearch, voucherTypeFilter, paymentMethodFilter, approvalStatusFilter, postedStatusFilter, fromDate, toDate]);
 
   const approveVoucher = useApprovePaymentVoucher();
+  const postVoucher = usePostPaymentVoucher();
+  const bulkPostVoucher = useBulkPostPaymentVouchers();
   const deleteVoucher = useDeletePaymentVoucher();
 
-  const handleApprove = async (id: number, voucherCode: string) => {
-    if (
-      !window.confirm(
-        `Phê duyệt phiếu chi "${voucherCode}"?\n\nCông nợ nhà cung cấp sẽ được cập nhật tự động (nếu có).`
-      )
-    ) {
-      return;
-    }
+  const handleApprove = (id: number, voucherCode: string) => {
+    setSelectedVoucher({ id, voucherCode });
+    setShowApproveDialog(true);
+    setOpenDropdownId(null);
+  };
 
-    await approveVoucher.mutateAsync({ id });
+  const handlePost = (id: number, voucherCode: string) => {
+    setSelectedVoucher({ id, voucherCode });
+    setShowPostDialog(true);
+    setOpenDropdownId(null);
+  };
+
+  const handleConfirmApprove = async (notes?: string) => {
+    if (selectedVoucher) {
+      await approveVoucher.mutateAsync({ 
+        id: selectedVoucher.id,
+        data: notes ? { notes } : undefined,
+      });
+      setShowApproveDialog(false);
+      setSelectedVoucher(null);
+    }
+  };
+
+  const handleConfirmPost = async (notes?: string) => {
+    if (selectedVoucher) {
+      await postVoucher.mutateAsync({ 
+        id: selectedVoucher.id,
+        data: notes ? { notes } : undefined,
+      });
+      setShowPostDialog(false);
+      setSelectedVoucher(null);
+    }
   };
 
   const handleDelete = (id: number, voucherCode: string) => {
@@ -238,16 +272,22 @@ export default function PaymentVouchersPage() {
   };
 
   const toggleSelectVoucher = (id: number) => {
-    setSelectedVouchers((prev) =>
-      prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
-    );
+    const voucher = vouchers?.find((v: any) => v.id === id);
+    // Only allow selecting if approved (approvedAt exists) and not posted (isPosted is false)
+    if (voucher && voucher.approvedAt && !voucher.isPosted) {
+      setSelectedVouchers((prev) =>
+        prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
+      );
+    }
   };
 
   const toggleSelectAll = () => {
-    if (selectedVouchers.length === vouchers?.length) {
+    // Only select vouchers that are approved but not posted
+    const eligibleVouchers = vouchers?.filter((v: any) => v.approvedAt && !v.isPosted).map((v: any) => v.id) || [];
+    if (selectedVouchers.length === eligibleVouchers.length && eligibleVouchers.length > 0) {
       setSelectedVouchers([]);
     } else {
-      setSelectedVouchers(vouchers?.map((v: any) => v.id) || []);
+      setSelectedVouchers(eligibleVouchers);
     }
   };
 
@@ -274,46 +314,18 @@ export default function PaymentVouchersPage() {
     return '—';
   };
 
-  const handleBulkPost = async () => {
+  const handleBulkPost = () => {
     if (selectedVouchers.length === 0) {
       alert("Chọn ít nhất 1 phiếu để ghi sổ");
       return;
     }
+    setShowBulkPostDialog(true);
+  };
 
-    const unpostedCount = selectedVouchers.filter(
-      (id) => !vouchers?.find((v: any) => v.id === id)?.isPosted
-    ).length;
-
-    if (
-      !window.confirm(
-        `Ghi sổ ${unpostedCount} phiếu?\n\nCác phiếu phải được phê duyệt trước.\nThao tác này không thể hoàn tác.`
-      )
-    ) {
-      return;
-    }
-
-    setIsPostingBulk(true);
-    try {
-      for (const id of selectedVouchers) {
-        const voucher = vouchers?.find((v: any) => v.id === id);
-        if (voucher && !voucher.isPosted && voucher.approvedBy) {
-          // Call API to post voucher
-          await fetch(`/api/payment-vouchers/${id}/post`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ notes: "Ghi sổ hàng loạt" }),
-          });
-        }
-      }
-      setSelectedVouchers([]);
-      // Refresh data
-      window.location.reload();
-    } catch (error) {
-      console.error("Bulk post failed:", error);
-      alert("Lỗi khi ghi sổ phiếu");
-    } finally {
-      setIsPostingBulk(false);
-    }
+  const handleConfirmBulkPost = async () => {
+    await bulkPostVoucher.mutateAsync(selectedVouchers);
+    setShowBulkPostDialog(false);
+    setSelectedVouchers([]);
   };
 
   // Check if has active filters
@@ -375,6 +387,7 @@ export default function PaymentVouchersPage() {
           color="red"
           description={`${statistics?.totalVouchers || 0} phiếu`}
           isLoading={!statistics}
+          onClick={() => setPostedStatusFilter("all")}
         />
         <FinancialCard
           title="Chờ duyệt"
@@ -383,6 +396,7 @@ export default function PaymentVouchersPage() {
           color="yellow"
           description={formatCurrency(statistics?.pendingAmount || 0)}
           isLoading={!statistics}
+          onClick={() => setApprovalStatusFilter("pending")}
         />
         <FinancialCard
           title="Tiền mặt"
@@ -391,6 +405,7 @@ export default function PaymentVouchersPage() {
           color="green"
           description="Thanh toán tiền mặt"
           isLoading={!statistics}
+          onClick={() => setPaymentMethodFilter("cash")}
         />
         <FinancialCard
           title="Đã ghi sổ"
@@ -399,6 +414,7 @@ export default function PaymentVouchersPage() {
           color="blue"
           description={`${(statistics?.totalVouchers || 0) - (statistics?.postedVouchers || 0)} chưa ghi`}
           isLoading={!statistics}
+          onClick={() => setPostedStatusFilter("posted")}
         />
       </div>
 
@@ -690,7 +706,8 @@ export default function PaymentVouchersPage() {
               variant="primary"
               size="ssmm"
               onClick={handleBulkPost}
-              disabled={isPostingBulk}
+              disabled={bulkPostVoucher.isPending}
+              isLoading={bulkPostVoucher.isPending}
             >
               Ghi sổ {selectedVouchers.length} phiếu
             </Button>
@@ -715,7 +732,10 @@ export default function PaymentVouchersPage() {
                 <th className="px-3 py-3 text-left">
                   <input
                     type="checkbox"
-                    checked={selectedVouchers.length === vouchers.length && vouchers.length > 0}
+                    checked={
+                      selectedVouchers.length > 0 &&
+                      selectedVouchers.length === (vouchers?.filter((v: any) => v.approvedAt && !v.isPosted).length || 0)
+                    }
                     onChange={toggleSelectAll}
                     className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                   />
@@ -753,18 +773,36 @@ export default function PaymentVouchersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {vouchers.map((voucher: any) => (
-                <TableRow
-                  key={voucher.id}
-                  className={selectedVouchers.includes(voucher.id) ? "bg-blue-50 dark:bg-blue-900/20" : ""}
-                >
+              {vouchers.map((voucher: any, index: number) => (
+                <React.Fragment key={voucher.id}>
+                  {!voucher.approvedAt && (
+                    <TableRow className="border-t border-yellow-200 dark:border-yellow-800">
+                      <TableCell colSpan={2} className="px-3 py-2 bg-white dark:bg-gray-800">
+                        <PendingBubble text="⚠️ Chờ duyệt" type="pending" />
+                      </TableCell>
+                      <TableCell colSpan={9} className="bg-white dark:bg-gray-800"></TableCell>
+                    </TableRow>
+                  )}
+                  {voucher.approvedAt && !voucher.isPosted && (
+                    <TableRow className="border-t border-orange-200 dark:border-orange-800">
+                      <TableCell colSpan={2} className="px-3 py-2 bg-white dark:bg-gray-800">
+                        <PendingBubble text="⏳ Chờ thanh toán" type="payment" />
+                      </TableCell>
+                      <TableCell colSpan={9} className="bg-white dark:bg-gray-800"></TableCell>
+                    </TableRow>
+                  )}
+                  <TableRow
+                    className={selectedVouchers.includes(voucher.id) ? "bg-blue-50 dark:bg-blue-900/20" : !voucher.approvedAt ? "bg-orange-50/30 dark:bg-orange-900/10" : ""}
+                  >
                   <TableCell className="px-3 py-4 text-left">
-                    <input
-                      type="checkbox"
-                      checked={selectedVouchers.includes(voucher.id)}
-                      onChange={() => toggleSelectVoucher(voucher.id)}
-                      className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    />
+                    {voucher.approvedAt && !voucher.isPosted ? (
+                      <input
+                        type="checkbox"
+                        checked={selectedVouchers.includes(voucher.id)}
+                        onChange={() => toggleSelectVoucher(voucher.id)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                    ) : null}
                   </TableCell>
                   <TableCell className="px-3 py-4 text-sm font-bold text-gray-900 dark:text-white">
                     <button
@@ -828,25 +866,45 @@ export default function PaymentVouchersPage() {
 
                       {/* Dropdown Menu */}
                       <div className="relative">
-                        <Button
-                          onClick={() =>
-                            setOpenDropdownId(
-                              openDropdownId === voucher.id ? null : voucher.id
-                            )
-                          }
-                          variant="normal"
-                          size="normal"
-                          className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                          title="Thêm thao tác"
-                        >
+                        {(voucher.approvedAt && voucher.isPosted) ? null : (
+                          <Button
+                            onClick={() =>
+                              setOpenDropdownId(
+                                openDropdownId === voucher.id ? null : voucher.id
+                              )
+                            }
+                            variant="normal"
+                            size="normal"
+                            className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                            title="Thêm thao tác"
+                          >
                           <MoreVertical className="h-4 w-4" />
                         </Button>
+                        )}
 
                         <Dropdown
                           isOpen={openDropdownId === voucher.id}
                           onClose={() => setOpenDropdownId(null)}
                           className="w-48"
                         >
+                          {/* Edit - Only for pending */}
+                          {!voucher.approvedAt && (
+                            <Can permission="update_payment_voucher">
+                              <DropdownItem
+                                onClick={() => {
+                                  router.push(`/finance/vouchers/${voucher.id}/edit`);
+                                  setOpenDropdownId(null);
+                                }}
+                                className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <Edit className="h-4 w-4" />
+                                  <span>Chỉnh sửa</span>
+                                </div>
+                              </DropdownItem>
+                            </Can>
+                          )}
+
                           {/* Approve - Only for pending */}
                           {!voucher.approvedAt && (
                             <Can permission="approve_payment">
@@ -860,6 +918,23 @@ export default function PaymentVouchersPage() {
                                 <div className="flex items-center gap-2">
                                   <CheckCircle className="h-4 w-4" />
                                   <span>Phê duyệt</span>
+                                </div>
+                              </DropdownItem>
+                            </Can>
+                          )}
+
+                          {/* Post - Only for approved but not posted */}
+                          {voucher.approvedAt && !voucher.isPosted && (
+                            <Can permission="post_payment_voucher">
+                              <DropdownItem
+                                onClick={() => {
+                                  handlePost(voucher.id, voucher.voucherCode);
+                                }}
+                                className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <FileCheck className="h-4 w-4" />
+                                  <span>Ghi sổ</span>
                                 </div>
                               </DropdownItem>
                             </Can>
@@ -887,6 +962,7 @@ export default function PaymentVouchersPage() {
                     </div>
                   </TableCell>
                 </TableRow>
+              </React.Fragment>
               ))}
             </TableBody>
           </Table>
@@ -921,6 +997,19 @@ export default function PaymentVouchersPage() {
         </div>
       )}
 
+      {/* Approve Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showApproveDialog}
+        onClose={() => setShowApproveDialog(false)}
+        onConfirm={handleConfirmApprove}
+        title="Phê duyệt phiếu chi"
+        message={`Phê duyệt phiếu chi ${selectedVoucher?.voucherCode}?\n\nCông nợ nhà cung cấp sẽ được cập nhật tự động (nếu có).`}
+        confirmText="Phê duyệt"
+        variant="success"
+        isLoading={approveVoucher.isPending}
+        showNotes={true}
+      />
+
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={showDeleteDialog}
@@ -931,6 +1020,31 @@ export default function PaymentVouchersPage() {
         confirmText="Xóa"
         variant="danger"
         isLoading={deleteVoucher.isPending}
+      />
+
+      {/* Post Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showPostDialog}
+        onClose={() => setShowPostDialog(false)}
+        onConfirm={handleConfirmPost}
+        title="Ghi sổ phiếu chi"
+        message={`Ghi sổ phiếu chi ${selectedVoucher?.voucherCode}?\n\nSau khi ghi sổ, phiếu chi sẽ được cập nhật vào quỹ tiền mặt, công nợ nhà cung cấp và trạng thái lương.`}
+        confirmText="Ghi sổ"
+        variant="success"
+        isLoading={postVoucher.isPending}
+        showNotes={true}
+      />
+
+      {/* Bulk Post Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showBulkPostDialog}
+        onClose={() => setShowBulkPostDialog(false)}
+        onConfirm={handleConfirmBulkPost}
+        title="Ghi sổ hàng loạt"
+        message={`Ghi sổ ${selectedVouchers.length} phiếu chi?\n\nThao tác này không thể hoàn tác.`}
+        confirmText="Ghi sổ"
+        variant="success"
+        isLoading={bulkPostVoucher.isPending}
       />
     </div>
   );

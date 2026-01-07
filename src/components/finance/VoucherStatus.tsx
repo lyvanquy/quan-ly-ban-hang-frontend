@@ -29,37 +29,54 @@ export default function VoucherStatus({
   const isApproved = !!voucher.approvedAt;
   const isPosted = voucher.isPosted;
 
-  if (isApproved) {
+  // Chưa duyệt
+  if (!isApproved) {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 ${sizeClasses[size]}`}
+      >
+        <Clock className="h-4 w-4" />
+        {showLabel && "Chờ duyệt"}
+      </span>
+    );
+  }
+
+  // Đã duyệt nhưng chưa ghi sổ
+  if (isApproved && !isPosted) {
     return (
       <div className="inline-flex items-center gap-2">
-        {/* Approved Badge */}
         <span
           className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 ${sizeClasses[size]}`}
         >
           <CheckCircle className="h-4 w-4" />
           {showLabel && "Đã duyệt"}
         </span>
-
-        {/* Posted Badge */}
-        {isPosted && (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 ${sizeClasses[size]}`}
-          >
-            <FileCheck className="h-4 w-4" />
-            {showLabel && "Đã ghi sổ"}
-          </span>
-        )}
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 ${sizeClasses[size]}`}
+        >
+          <Clock className="h-4 w-4" />
+          {showLabel && "Chờ thanh toán"}
+        </span>
       </div>
     );
   }
 
+  // Đã duyệt + Đã ghi sổ
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 ${sizeClasses[size]}`}
-    >
-      <Clock className="h-4 w-4" />
-      {showLabel && "Chờ duyệt"}
-    </span>
+    <div className="inline-flex items-center gap-2">
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 ${sizeClasses[size]}`}
+      >
+        <CheckCircle className="h-4 w-4" />
+        {showLabel && "Đã duyệt"}
+      </span>
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 ${sizeClasses[size]}`}
+      >
+        <FileCheck className="h-4 w-4" />
+        {showLabel && "Đã ghi sổ"}
+      </span>
+    </div>
   );
 }
 

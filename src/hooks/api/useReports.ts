@@ -88,3 +88,21 @@ export function useProductionReport(filters?: ProductionReportFilters) {
   });
 }
 
+// Financial Report Hook
+export function useFinancialReport(filters?: any) {
+  return useQuery({
+    queryKey: ["reports", "financial", filters],
+    queryFn: async () => {
+      const params = {
+        fromDate: filters?.fromDate,
+        toDate: filters?.toDate,
+        datePreset: filters?.datePreset,
+      };
+
+      const response = await api.get<ApiResponse<any>>("/reports/financial", { params });
+      return response.data?.data || response.data;
+    },
+    enabled: !!filters,
+  });
+}
+

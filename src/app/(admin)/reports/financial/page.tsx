@@ -9,7 +9,7 @@ import FinancialCharts from "@/components/reports/FinancialCharts";
 import FinancialCashLedger from "@/components/reports/FinancialCashLedger";
 import PageBreadCrumb from "@/components/common/PageBreadCrumb";
 import { DollarSign } from "lucide-react";
-import type { FinancialReportFilters as FinFilters } from "@/types/report.types";
+import type { FinancialReportFilters as FinFilters } from "@/types/finance.types";
 
 export default function FinancialReportPage() {
   const queryClient = useQueryClient();

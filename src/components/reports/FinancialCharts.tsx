@@ -4,8 +4,6 @@ import React from "react";
 import {
   LineChart,
   Line,
-  AreaChart,
-  Area,
   PieChart,
   Pie,
   Cell,
@@ -16,110 +14,163 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrencyVND } from "@/types/report.types";
-import type { FinancialReport } from "@/types/report.types";
-import ReportCard from "./ReportCard";
+import { formatCurrency } from "@/types/finance.types";
+import type { FinancialReport } from "@/types/finance.types";
 
 interface FinancialChartsProps {
   data: FinancialReport;
   isLoading?: boolean;
 }
 
-const COLORS = ["#3b82f6", "#ef4444", "#f59e0b", "#8b5cf6"];
+const COLORS = [
+  "#10b981",
+  "#ef4444",
+  "#3b82f6",
+  "#f59e0b",
+  "#8b5cf6",
+  "#ec4899",
+];
 
-export default function FinancialCharts({ data, isLoading = false }: FinancialChartsProps) {
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="rounded bg-gray-900 p-3 shadow-lg">
+        <p className="text-xs font-semibold text-white">{label}</p>
+        {payload.map((entry: any, index: number) => (
+          <p key={index} style={{ color: entry.color }} className="text-xs">
+            {entry.name}: {formatCurrency(entry.value)}
+          </p>
+        ))}
+      </div>
+    );
+  }
+  return null;
+};
+
+const PieTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="rounded bg-gray-900 p-3 shadow-lg">
+        <p className="text-xs font-semibold text-white">{payload[0].name}</p>
+        <p style={{ color: payload[0].fill }} className="text-xs font-semibold">
+          {formatCurrency(payload[0].value)}
+        </p>
+        <p className="text-xs text-gray-300">
+          {Number(payload[0].percent * 100).toFixed(1)}%
+        </p>
+      </div>
+    );
+  }
+  return null;
+};
+
+export default function FinancialCharts({
+  data,
+  isLoading = false,
+}: FinancialChartsProps) {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="h-80 animate-pulse rounded-lg border border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-700 lg:col-span-2" />
-        <div className="h-80 animate-pulse rounded-lg border border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-700" />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="col-span-2 h-80 animate-pulse rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800" />
+        <div className="h-80 animate-pulse rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800" />
       </div>
     );
   }
 
-  if (!data.cashFlowTrend?.length) {
-    return (
-      <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
-        <p className="text-center text-sm text-gray-500">Không có dữ liệu biểu đồ</p>
-      </div>
-    );
-  }
+  const cashLedgerData = data?.cashLedger || [];
+  const paymentsByType = data?.paymentsByType || [];
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-      {/* Chart 1: Cash Flow Trend (Area Chart) */}
-      <ReportCard title="Dòng tiền Thu/Chi" className="lg:col-span-2">
-        <ResponsiveContainer width="100%" height={300}>
-          <AreaChart data={data.cashFlowTrend}>
-            <defs>
-              <linearGradient id="colorInflow" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="colorOutflow" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
-                <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-            <XAxis dataKey="date" stroke="#6b7280" style={{ fontSize: "12px" }} />
-            <YAxis stroke="#6b7280" style={{ fontSize: "12px" }} />
-            <Tooltip
-              contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151", borderRadius: "8px" }}
-              labelStyle={{ color: "#f3f4f6" }}
-              formatter={(value: any) => formatCurrencyVND(value)}
-            />
-            <Legend />
-            <Area
-              type="monotone"
-              dataKey="inflow"
-              stroke="#10b981"
-              fillOpacity={1}
-              fill="url(#colorInflow)"
-              name="Tiền Thu"
-            />
-            <Area
-              type="monotone"
-              dataKey="outflow"
-              stroke="#ef4444"
-              fillOpacity={1}
-              fill="url(#colorOutflow)"
-              name="Tiền Chi"
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          💡 Khoảng cách giữa 2 đường biểu thị mức độ dự trữ tiền mặt
-        </p>
-      </ReportCard>
+    <div className="grid gap-4 lg:grid-cols-3">
+      {/* Line Chart - Cash Flow */}
+      <div className="col-span-2 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+        <h4 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          Biểu đồ Dòng tiền (Thu/Chi theo ngày)
+        </h4>
+        {cashLedgerData.length > 0 ? (
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={cashLedgerData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <XAxis
+                dataKey="date"
+                tick={{ fontSize: 12 }}
+                stroke="#6b7280"
+              />
+              <YAxis
+                tick={{ fontSize: 12 }}
+                stroke="#6b7280"
+                tickFormatter={(value) => {
+                  if (value >= 1000000) {
+                    return `${(value / 1000000).toFixed(0)}T`;
+                  }
+                  return `${(value / 1000).toFixed(0)}K`;
+                }}
+              />
+              <Tooltip content={<CustomTooltip />} />
+              <Legend />
+              <Line
+                type="monotone"
+                dataKey="totalReceipts"
+                stroke="#10b981"
+                strokeWidth={2}
+                name="Thu (₫)"
+                dot={false}
+              />
+              <Line
+                type="monotone"
+                dataKey="totalPayments"
+                stroke="#ef4444"
+                strokeWidth={2}
+                name="Chi (₫)"
+                dot={false}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        ) : (
+          <div className="flex h-80 items-center justify-center">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Không có dữ liệu
+            </p>
+          </div>
+        )}
+      </div>
 
-      {/* Chart 2: Expense Breakdown (Donut) */}
-      <ReportCard title="Cơ cấu Chi phí">
-        {data.expenseBreakdown?.length ? (
+      {/* Pie Chart - Expense Breakdown */}
+      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+        <h4 className="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
+          Cơ cấu Chi phí
+        </h4>
+        {paymentsByType.length > 0 ? (
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
-                data={data.expenseBreakdown}
-                dataKey="amount"
-                nameKey="type"
+                data={paymentsByType}
                 cx="50%"
                 cy="50%"
-                innerRadius={60}
-                outerRadius={100}
-                paddingAngle={2}
-                label={({ type, percentage }) => `${type} ${percentage.toFixed(0)}%`}
+                labelLine={false}
+                label={({ displayName, percentage }) =>
+                  `${displayName} (${(percentage * 100).toFixed(0)}%)`
+                }
+                outerRadius={80}
+                fill="#8884d8"
+                dataKey="amount"
               >
-                {data.expenseBreakdown.map((_, index) => (
+                {paymentsByType.map((entry, index) => (
                   <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                 ))}
               </Pie>
-              <Tooltip formatter={(value: any) => formatCurrencyVND(value)} />
+              <Tooltip content={<PieTooltip />} />
             </PieChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-center text-sm text-gray-500">Không có dữ liệu</p>
+          <div className="flex h-80 items-center justify-center">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Không có dữ liệu chi phí
+            </p>
+          </div>
         )}
-      </ReportCard>
+      </div>
     </div>
   );
 }
+

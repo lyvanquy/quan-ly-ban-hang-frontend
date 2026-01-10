@@ -1,324 +1,282 @@
-import { InventoryByType, RevenueDataPoint, TopProduct } from "./dashboard.types";
-import { ProductType } from "./product.types";
-import { SalesChannel } from "./sales.types";
+/**
+ * Sales Report Type Definitions (Updated for new design)
+ */
 
-export type ReportGroupBy = "day" | "week" | "month" | "year";
+export type DatePreset = "today" | "yesterday" | "thisWeek" | "thisMonth" | "lastMonth" | "custom";
+export type SalesChannel = "retail" | "wholesale" | "online" | "distributor";
+export type PaymentStatus = "unpaid" | "partial" | "paid";
 
+// ========== FILTER TYPES ==========
+export interface SalesReportFilters {
+  fromDate?: string; // YYYY-MM-DD
+  toDate?: string; // YYYY-MM-DD
+  warehouseId?: number;
+  salesChannel?: SalesChannel;
+  createdBy?: number;        // Nhân viên tạo đơn (User ID)
+  customerId?: number;       // Khách hàng
+  orderStatus?: string;      // pending | preparing | delivering | completed | cancelled
+  paymentStatus?: PaymentStatus;
+}
 
 export interface RevenueReportFilters {
-  fromDate?: string;
-  toDate?: string;
-  groupBy?: ReportGroupBy;
+  fromDate?: string; // YYYY-MM-DD
+  toDate?: string; // YYYY-MM-DD
+  groupBy?: 'day' | 'week' | 'month' | 'year';
   salesChannel?: SalesChannel;
   customerId?: number;
 }
 
-export interface RevenueByChannel {
+export interface ProductionReportFilters {
+  fromDate?: string; // YYYY-MM-DD
+  toDate?: string; // YYYY-MM-DD
+  status?: string;  // pending | in_progress | completed | cancelled
+  finishedProductId?: number;  // Sản phẩm đích
+  createdBy?: number;  // Người tạo lệnh
+}
+
+// ========== KPI SUMMARY ==========
+export interface SalesKPISummary {
+  // Card 1: Doanh thu thuần
+  netRevenue: number;
+  netRevenueGrowth: number; // % so với kỳ trước
+  
+  // Card 2: Lợi nhuận ước tính
+  estimatedProfit: number;
+  profitMargin: number; // %
+  
+  // Card 3: Số lượng đơn hàng
+  totalOrders: number;
+  cancelledOrders: number;
+  completedOrders: number;
+  
+  // Card 4: Công nợ phát sinh
+  newDebt: number; // Công nợ phát sinh trong kỳ
+  totalDebt: number; // Tổng công nợ hiện tại của khách
+  debtPercentage: number; // % so với doanh thu
+}
+
+// ========== TREND DATA ==========
+export interface SalesTrendData {
+  date: string;
+  totalRevenue: number; // Doanh thu tổng
+  paidRevenue: number; // Doanh thu thực thu
+  orderCount: number;
+  debtAmount: number; // Công nợ trong ngày
+}
+
+// ========== SALES BY CHANNEL ==========
+export interface SalesByChannel {
   channel: SalesChannel;
-  revenue: number;
+  displayName: string; // "Bán lẻ", "Bán sỉ", etc.
+  totalRevenue: number;
+  netRevenue: number;
+  discount: number;
+  tax: number;
+  shipping: number;
+  paidAmount: number;
+  debtAmount: number;
   orderCount: number;
   percentage: number;
 }
 
-export interface RevenueByRegion {
-  region: string;
-  revenue: number;
+// ========== TOP PRODUCTS ==========
+export interface TopProduct {
+  productId: number;
+  sku: string;
+  productName: string;
+  categoryName?: string;
+  unit: string;
+  quantitySold: number; // Số lượng bán
+  revenue: number; // Doanh thu từ sản phẩm
   orderCount: number;
-  percentage: number;
 }
 
-export interface RevenueReport {
-  summary: {
-    totalRevenue: number;
-    totalOrders: number;
-    avgOrderValue: number;
-    growth: number; // percentage compared to previous period
-  };
-  chartData: RevenueDataPoint[];
-  byChannel: RevenueByChannel[];
-  byRegion?: RevenueByRegion[];
+// ========== STAFF PERFORMANCE ==========
+export interface StaffPerformance {
+  staffId: number;
+  staffName: string;
+  avatar?: string;
+  totalOrders: number; // Số đơn tạo
+  totalRevenue: number; // Doanh số
+  paidRevenue: number; // Thực thu
+  debtAmount: number; // Công nợ phát sinh
+  completionRate: number; // % hoàn tất
 }
 
-//----------------------------------------------
-// Inventory Report Types
-//----------------------------------------------
-
-export interface InventoryReportFilters {
-  warehouseId?: number;
-  categoryId?: number;
-  productType?: ProductType;
-  lowStock?: boolean;
-}
-
-export interface InventoryItem {
-  productId: number;
-  productCode: string;
-  productName: string;
-  category: string;
-  warehouse: string;
-  quantity: number;
-  minStock: number;
-  maxStock: number;
-  status: "normal" | "low" | "out_of_stock";
-  value: number; // quantity * unit cost
-}
-
-export interface InventoryByWarehouse {
-  warehouseId: number;
-  warehouseName: string;
-  totalQuantity: number;
-  totalValue: number;
-  itemCount: number;
-}
-
-export interface InventoryTurnover {
-  productId: number;
-  productName: string;
-  turnoverRate: number; // times per period
-  avgInventory: number;
-  soldQuantity: number;
-}
-
-export interface InventoryReport {
-  summary: {
-    totalItems: number;
-    totalValue: number;
-    lowStockItems: number;
-    outOfStockItems: number;
-  };
-  items: InventoryItem[];
-  byType: InventoryByType[];
-  byWarehouse: InventoryByWarehouse[];
-  turnover?: InventoryTurnover[];
-  slowMoving?: InventoryItem[];
-}
-
-//----------------------------------------------
-// Sales Report Types
-//----------------------------------------------
-
-export interface SalesReportFilters {
-  fromDate?: string;
-  toDate?: string;
-  limit?: number;
-}
-
+// ========== TOP CUSTOMERS ==========
 export interface TopCustomer {
   customerId: number;
+  customerCode: string;
   customerName: string;
-  totalOrders: number;
-  totalRevenue: number;
-  avgOrderValue: number;
+  classification: "retail" | "wholesale" | "vip" | "distributor" | "individual" | "company"; // Phân loại khách
+  totalRevenue: number; // Tổng mua
+  totalPaid: number; // Tổng đã trả
+  orderCount: number;
+  currentDebt: number; // Công nợ hiện tại (quan trọng!)
 }
 
-export interface SalesByEmployee {
-  employeeId: number;
-  employeeName: string;
-  ordersHandled: number;
-  revenue: number;
-  commission: number;
-}
-
+// ========== COMPLETE SALES REPORT RESPONSE ==========
 export interface SalesReport {
-  summary: {
-    totalSales: number;
-    totalOrders: number;
-    avgOrderValue: number;
-    conversionRate: number;
+  period: {
+    fromDate: string;
+    toDate: string;
+    days: number;
   };
+  
+  summary: SalesKPISummary;
+  trends: SalesTrendData[]; // Dữ liệu biểu đồ đường theo ngày
+  byChannel: SalesByChannel[]; // Dữ liệu biểu đồ tròn
+  
   topProducts: TopProduct[];
+  staffPerformance: StaffPerformance[];
   topCustomers: TopCustomer[];
-  byEmployee?: SalesByEmployee[];
 }
 
-//----------------------------------------------
-// Production Report Types
-//----------------------------------------------
-
-export interface ProductionReportFilters {
-  fromDate?: string;
-  toDate?: string;
+// ========== REVENUE REPORT RESPONSE ==========
+export interface RevenueReport {
+  summary: {
+    grossRevenue: number;
+    netRevenue: number;
+    totalOrders: number;
+    totalDiscount: number;
+    totalTax: number;
+    averageOrderValue: number;
+    paidAmount: number;
+    debtAmount: number;
+    shippingFee: number;
+    growth: number;
+  };
+  trendData: Array<{
+    date: string;
+    revenue: number;
+    orders: number;
+  }>;
+  byChannel: SalesByChannel[];
+  topProducts: TopProduct[];
+  orders: any[];
+  productPerformance: any[];
+  customerAnalysis: TopCustomer[];
+  period: {
+    fromDate: string;
+    toDate: string;
+    groupBy: string;
+  };
 }
 
-export interface ProductionOutput {
-  productId: number;
-  productName: string;
-  plannedQuantity: number;
-  producedQuantity: number;
-  completionRate: number; // percentage
-  wastage: number;
-}
-
-export interface MaterialConsumption {
-  materialId: number;
-  materialName: string;
-  plannedQuantity: number;
-  actualQuantity: number;
-  variance: number; // actual - planned
-  variancePercentage: number;
-}
-
-export interface WastageData {
-  productId: number;
-  productName: string;
-  totalProduced: number;
-  totalWastage: number;
-  wastagePercentage: number;
-  wastageValue: number; // cost of wastage
-}
-
+// ========== PRODUCTION REPORT RESPONSE ==========
 export interface ProductionReport {
   summary: {
-    totalOrders: number;
-    completedOrders: number;
-    inProgressOrders: number;
-    totalOutput: number;
-    totalWastage: number;
-    avgCompletionRate: number;
+    outputVolume: number;  // Thực tế sản xuất
+    plannedVolume: number; // Kế hoạch sản xuất
+    completionPercentage: number; // % hoàn thành
+    wastageRate: number;  // % hao hụt
+    wastageValue: number;  // Giá trị hao hụt
+    totalProductionCost: number;  // Tổng chi phí
+    costPerUnit: number;  // Chi phí/đơn vị
+    activeOrders: number;  // Lệnh đang chạy
+    completedOrders: number;  // Lệnh hoàn thành
+    totalOrders: number;  // Tổng lệnh
+    onTimeDeliveryRate: number;  // % hoàn thành đúng hạn
+    completedOnTime: number;  // Số lệnh đúng hạn
+    totalCompleted: number;  // Tổng hoàn thành
   };
-  output: ProductionOutput[];
-  materialConsumption: MaterialConsumption[];
-  wastage: WastageData[];
+  planVsActualTrend: Array<{
+    date: string;
+    planned: number;
+    actual: number;
+    percentage: number;
+  }>;
+  topWastageByMaterial: Array<{
+    materialId: number;
+    materialName: string;
+    sku: string;
+    wastageQty: number;
+    wastageCost: number;
+    wastagePercentage: number;
+  }>;
+  costStructure: Array<{
+    type: string;
+    name: string;
+    amount: number;
+    percentage: number;
+  }>;
+  orders: Array<{
+    id: number;
+    orderCode: string;
+    productName: string;
+    sku: string;
+    plannedQuantity: number;
+    actualQuantity: number;
+    completionPercentage: number;
+    status: string;
+    startDate: string;
+    expectedEndDate: string;
+    actualEndDate?: string;
+    creator: string;
+    creatorCode: string;
+    isOverdue: boolean;
+  }>;
+  output: Array<{
+    productId: number;
+    productName: string;
+    plannedQuantity: number;
+    producedQuantity: number;
+    completionRate: number;
+    wastage: number;
+  }>;
+  materialConsumption: Array<{
+    materialId: number;
+    materialName: string;
+    sku: string;
+    unit: string;
+    plannedQuantity: number;
+    actualQuantity: number;
+    wastage: number;
+    wastageValue: number;
+    variance: number;
+    variancePercentage: number;
+  }>;
 }
 
-//----------------------------------------------
-// Financial Report Types
-//----------------------------------------------
-
-export interface FinancialReportFilters {
-  fromDate?: string;
-  toDate?: string;
-}
-
-export interface PLStatement {
-  revenue: number;
-  costOfGoodsSold: number;
-  grossProfit: number;
-  operatingExpenses: number;
-  operatingIncome: number;
-  netIncome: number;
-  grossMargin: number; // percentage
-  netMargin: number; // percentage
-}
-
-export interface CashFlow {
-  operatingCashFlow: number;
-  investingCashFlow: number;
-  financingCashFlow: number;
-  netCashFlow: number;
-  openingBalance: number;
-  closingBalance: number;
-}
-
-export interface DebtAging {
-  current: number; // 0-30 days
-  days30: number; // 31-60 days
-  days60: number; // 61-90 days
-  days90Plus: number; // >90 days
-  total: number;
-}
-
-export interface FinancialReport {
-  summary: {
-    revenue: number;
-    profit: number;
-    profitMargin: number;
-    cashBalance: number;
-    totalDebt: number;
-    overdueDebt: number;
-  };
-  profitLoss: PLStatement;
-  cashFlow: CashFlow;
-  debtAging: DebtAging;
-}
-
-//----------------------------------------------
-// Dashboard Types
-//----------------------------------------------
-
-export interface DashboardSalesChannel {
-  channel: SalesChannel;
-  revenue: number;
-  percentage: number;
-}
-
-//----------------------------------------------
-// Export Types
-//----------------------------------------------
-
-export type ExportFormat = "excel" | "pdf";
-
-export interface ExportOptions {
-  format: ExportFormat;
-  filename: string;
-  data: any;
-  title?: string;
-  subtitle?: string;
-}
-
-//----------------------------------------------
-// Helper Labels
-//----------------------------------------------
-
-export const SALES_CHANNEL_LABELS: Record<SalesChannel, string> = {
-  retail: "Bán lẻ",
-  wholesale: "Bán sỉ",
-  online: "Online",
-  distributor: "Nhà phân phối",
-};
-
-export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
-  raw_material: "Nguyên liệu",
-  packaging: "Bao bì",
-  finished_product: "Thành phẩm",
-  goods: "Hàng hóa",
-};
-
-export const GROUP_BY_LABELS: Record<ReportGroupBy, string> = {
-  day: "Theo ngày",
-  week: "Theo tuần",
-  month: "Theo tháng",
-  year: "Theo năm",
-};
-
-//----------------------------------------------
-// Helper Functions
-//----------------------------------------------
-
-/**
- * Format currency in VND
- */
-export function formatCurrencyVND(amount: number): string {
+// ========== UTILITY FUNCTIONS ==========
+export const formatCurrencyVND = (value: number | undefined | null): string => {
+  if (value === undefined || value === null) return '0 ₫';
   return new Intl.NumberFormat("vi-VN", {
     style: "currency",
     currency: "VND",
-  }).format(amount);
-}
+    maximumFractionDigits: 0,
+  }).format(Number(value));
+};
 
-/**
- * Format number with commas
- */
-export function formatNumber(num: number): string {
-  return new Intl.NumberFormat("vi-VN").format(num);
-}
+export const formatNumber = (value: number | undefined | null): string => {
+  if (value === undefined || value === null) return '0';
+  return new Intl.NumberFormat("vi-VN").format(Number(value));
+};
 
-/**
- * Format percentage
- */
-export function formatPercentage(value: number, decimals: number = 1): string {
-  return `${value.toFixed(decimals)}%`;
-}
+export const formatPercentage = (value: number | undefined | null, decimals = 1): string => {
+  if (value === undefined || value === null) return '0%';
+  return `${Number(value).toFixed(decimals)}%`;
+};
 
-/**
- * Get default date range (last 30 days)
- */
-export function getDefaultDateRange(): { fromDate: string; toDate: string } {
-  const toDate = new Date();
-  const fromDate = new Date();
-  fromDate.setDate(fromDate.getDate() - 30);
-
-  return {
-    fromDate: fromDate.toISOString().split("T")[0],
-    toDate: toDate.toISOString().split("T")[0],
+export const getChannelName = (channel: SalesChannel): string => {
+  const channelNames: Record<SalesChannel, string> = {
+    retail: "Bán lẻ",
+    wholesale: "Bán sỉ",
+    online: "Online",
+    distributor: "Đại lý",
   };
-}
+  return channelNames[channel] || channel;
+};
+
+export const getClassificationName = (classification: string): string => {
+  const names: Record<string, string> = {
+    retail: "Khách lẻ",
+    wholesale: "Khách sỉ",
+    vip: "Khách VIP",
+    distributor: "Đại lý",
+    individual: "Cá nhân",
+    company: "Công ty",
+  };
+  return names[classification] || classification;
+};
+

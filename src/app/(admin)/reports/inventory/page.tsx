@@ -1,444 +1,359 @@
 "use client";
 
 import React, { useState } from "react";
-import dynamic from "next/dynamic";
-import { useInventoryReport } from "@/hooks/api/useReports";
-import { useWarehouses } from "@/hooks/api/useWarehouses";
-import { useCategories } from "@/hooks/api/useCategories";
-import ReportCard from "@/components/reports/ReportCard";
-import ReportFilters from "@/components/reports/ReportFilters";
-import ExportButton from "@/components/reports/ExportButton";
-import PageBreadCrumb from "@/components/common/PageBreadCrumb";
-import Badge from "@/components/ui/badge/Badge";
-import {
-  formatCurrencyVND,
-  formatNumber,
-  formatPercentage,
-  PRODUCT_TYPE_LABELS,
-  type InventoryReportFilters,
-} from "@/types/report.types";
-import { Package, AlertCircle, TrendingDown, BarChart3 } from "lucide-react";
-import { ApexOptions } from "apexcharts";
+import { useQuery } from "@tanstack/react-query";
+import api from "@/lib/axios";
+import InventoryFilterBar from "@/components/reports/InventoryFilterBar";
+import InventoryKPICards from "@/components/reports/InventoryKPICards";
+import InventoryCharts from "@/components/reports/InventoryCharts";
+import InventoryDataTable from "@/components/reports/InventoryDataTable";
+import BatchExpiryReport from "@/components/reports/BatchExpiryReport";
+import { exportInventoryToExcel, exportInventoryToPDF } from "@/lib/inventory-exporter";
+import { AlertCircle, FileText, Download } from "lucide-react";
 
-// Dynamic import for ApexCharts
-const ReactApexChart = dynamic(() => import("react-apexcharts"), {
-  ssr: false,
-});
+interface ReportFilters {
+  warehouseId?: number | string;
+  categoryId?: number | string;
+  productType?: string;
+  searchTerm?: string;
+  fromDate?: string;
+  toDate?: string;
+  showLowStock?: boolean;
+  showExpiring?: boolean;
+}
 
 export default function InventoryReportPage() {
-  const [filters, setFilters] = useState<InventoryReportFilters>({});
+  const [activeTab, setActiveTab] = useState<"overview" | "stock-flow" | "batch-expiry">(
+    "overview"
+  );
+  const [filters, setFilters] = useState<ReportFilters>({});
+  const [hasAppliedFilter, setHasAppliedFilter] = useState(false);
 
-  const { data: report, isLoading } = useInventoryReport(filters);
-  const { data: warehousesData } = useWarehouses({});
-  const { data: categoriesData } = useCategories({});
+  // Fetch filter options
+  const { data: filterData } = useQuery({
+    queryKey: ["inventory-filter-data"],
+    queryFn: async () => {
+      const [warehousesRes, categoriesRes] = await Promise.all([
+        api.get("/warehouses?limit=100"),
+        api.get("/categories?limit=100"),
+      ]);
+      return {
+        warehouses: warehousesRes.data?.data || [],
+        categories: categoriesRes.data?.data || [],
+      };
+    },
+  });
 
-  // Inventory by Type Chart
-  const typeChartOptions: ApexOptions = {
-    chart: {
-      type: "bar",
-      height: 300,
-      fontFamily: "Outfit, sans-serif",
+  // Fetch inventory report (Overview tab)
+  const { data: inventoryData, isLoading: isLoadingInventory } = useQuery({
+    queryKey: ["inventory-report-overview", filters],
+    queryFn: async () => {
+      if (activeTab !== "overview") return null;
+      const params = new URLSearchParams();
+      if (filters.warehouseId) params.append("warehouseId", filters.warehouseId.toString());
+      if (filters.categoryId) params.append("categoryId", filters.categoryId.toString());
+      if (filters.productType) params.append("productType", filters.productType);
+      if (filters.searchTerm) params.append("searchTerm", filters.searchTerm);
+      if (filters.showLowStock) params.append("lowStock", "true");
+      if (filters.showExpiring) params.append("showExpiring", "true");
+
+      const queryString = params.toString();
+      console.log("🔍 Fetching inventory with params:", queryString);
+      const response = await api.get(`/reports/inventory${queryString ? '?' + queryString : ''}`);
+      return response.data;
     },
-    colors: ["#3B82F6", "#10B981", "#F59E0B", "#EF4444"],
-    plotOptions: {
-      bar: {
-        horizontal: false,
-        columnWidth: "55%",
-      },
+    enabled: activeTab === "overview" && hasAppliedFilter,
+
+  });
+
+  // Fetch stock flow report (Stock Flow tab)
+  const { data: stockFlowData, isLoading: isLoadingStockFlow } = useQuery({
+    queryKey: ["inventory-report-stock-flow", filters],
+    queryFn: async () => {
+      if (activeTab !== "stock-flow") return null;
+      const params = new URLSearchParams();
+      if (filters.fromDate) params.append("fromDate", filters.fromDate);
+      if (filters.toDate) params.append("toDate", filters.toDate);
+      if (filters.warehouseId) params.append("warehouseId", filters.warehouseId.toString());
+      if (filters.categoryId) params.append("categoryId", filters.categoryId.toString());
+      if (filters.productType) params.append("productType", filters.productType);
+
+      const response = await api.get(`/reports/inventory/stock-flow?${params.toString()}`);
+      return response.data;
     },
-    dataLabels: {
-      enabled: false,
+    enabled: activeTab === "stock-flow" && hasAppliedFilter,
+  });
+
+  // Fetch batch expiry report (Batch Expiry tab)
+  const { data: batchExpiryData, isLoading: isLoadingBatchExpiry } = useQuery({
+    queryKey: ["inventory-report-batch-expiry", filters],
+    queryFn: async () => {
+      if (activeTab !== "batch-expiry") return null;
+      const params = new URLSearchParams();
+      if (filters.warehouseId) params.append("warehouseId", filters.warehouseId.toString());
+      if (filters.categoryId) params.append("categoryId", filters.categoryId.toString());
+      if (filters.productType) params.append("productType", filters.productType);
+
+      const response = await api.get(`/reports/inventory/batch-expiry?${params.toString()}`);
+      return response.data;
     },
-    xaxis: {
-      categories: report?.byType.map((t) => PRODUCT_TYPE_LABELS[t.type]) || [],
-      labels: {
-        style: {
-          colors: "#6B7280",
-          fontSize: "12px",
-        },
-      },
-    },
-    yaxis: [
-      {
-        title: {
-          text: "Giá trị (VNĐ)",
-        },
-        labels: {
-          style: {
-            colors: "#6B7280",
-            fontSize: "12px",
-          },
-          formatter: (value) => formatCurrencyVND(value),
-        },
-      },
-    ],
-    tooltip: {
-      y: {
-        formatter: (value) => formatCurrencyVND(value),
-      },
-    },
-    grid: {
-      borderColor: "#E5E7EB",
-    },
-    legend: {
-      position: "top",
-    },
+    enabled: activeTab === "batch-expiry" && hasAppliedFilter,
+  });
+
+  const handleFilterChange = (newFilters: ReportFilters) => {
+    setFilters(newFilters);
+    setHasAppliedFilter(true);
   };
 
-  const typeChartSeries = [
-    {
-      name: "Giá trị tồn kho",
-      data: report?.byType.map((t) => t.value) || [],
-    },
-  ];
+  const handleExport = (format: "excel" | "pdf") => {
+    if (!inventoryData?.data || inventoryData.data.length === 0) {
+      alert("Không có dữ liệu để xuất!");
+      return;
+    }
 
-  // Get status badge color
-  const getStatusBadge = (status: string) => {
-    const colors: Record<string, "green" | "yellow" | "red"> = {
-      normal: "green",
-      low: "yellow",
-      out_of_stock: "red",
-    };
-    const labels: Record<string, string> = {
-      normal: "Bình thường",
-      low: "Tồn kho thấp",
-      out_of_stock: "Hết hàng",
-    };
-    return <Badge color={colors[status] || "green"}>{labels[status] || status}</Badge>;
+    const items = inventoryData.data.map((item: any) => ({
+      productId: item.productId,
+      sku: item.sku,
+      productName: item.productName,
+      unit: item.unit,
+      quantity: item.quantity,
+      reservedQuantity: item.reservedQuantity,
+      availableQuantity: item.availableQuantity,
+      minStockLevel: item.minStockLevel,
+      unitPrice: item.unitPrice,
+      totalValue: item.totalValue,
+      status: 
+        item.availableQuantity === 0
+          ? "critical"
+          : item.availableQuantity < item.minStockLevel
+            ? "low"
+            : "safe",
+    }));
+
+    if (format === "excel") {
+      exportInventoryToExcel(items, inventoryData.summary);
+    } else {
+      exportInventoryToPDF(items, inventoryData.summary);
+    }
   };
+
+  const isLoading =
+    isLoadingInventory || isLoadingStockFlow || isLoadingBatchExpiry;
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
-      <PageBreadCrumb
-        pages={[
-          { name: "Báo cáo", href: "#" },
-          { name: "Báo cáo tồn kho", href: "#" },
-        ]}
+      {/* Header */}
+      <div>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+          📊 Báo Cáo Tồn Kho & Giá Trị Kho
+        </h1>
+        <p className="mt-2 text-gray-600 dark:text-gray-400">
+          Theo dõi tình hình tồn kho, giá trị kho, nhập-xuất theo kỳ, và hạn sử dụng lô hàng
+        </p>
+      </div>
+
+      {/* Filter Bar */}
+      <InventoryFilterBar
+        onFilterChange={handleFilterChange}
+        warehouses={filterData?.warehouses}
+        categories={filterData?.categories}
+        isLoading={isLoading}
+        onExport={inventoryData?.data && inventoryData.data.length > 0 ? handleExport : undefined}
       />
 
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Báo cáo tồn kho
-          </h1>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            Theo dõi tồn kho theo kho, loại sản phẩm và tỷ lệ quay vòng
-          </p>
+      {/* Tabs */}
+      <div className="border-b border-gray-200 dark:border-gray-700">
+        <div className="flex gap-4 sm:gap-8">
+          <button
+            onClick={() => setActiveTab("overview")}
+            className={`flex items-center gap-2 border-b-2 px-1 py-3 font-medium text-sm transition-colors ${
+              activeTab === "overview"
+                ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            Tổng Quan
+          </button>
+          <button
+            onClick={() => setActiveTab("stock-flow")}
+            className={`flex items-center gap-2 border-b-2 px-1 py-3 font-medium text-sm transition-colors ${
+              activeTab === "stock-flow"
+                ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            Nhập-Xuất-Tồn
+          </button>
+          <button
+            onClick={() => setActiveTab("batch-expiry")}
+            className={`flex items-center gap-2 border-b-2 px-1 py-3 font-medium text-sm transition-colors ${
+              activeTab === "batch-expiry"
+                ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                : "border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-300"
+            }`}
+          >
+            <FileText className="h-4 w-4" />
+            Hạn Sử Dụng
+          </button>
         </div>
       </div>
 
-      {/* Filters */}
-      <ReportFilters
-        onFilterChange={(newFilters) => setFilters(newFilters)}
-        initialFilters={filters}
-        showDateRange={false}
-        showWarehouse
-        showCategory
-        showProductType
-        warehouses={warehousesData || []}
-        categories={categoriesData || []}
-      />
+      {/* Content by Tab */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          {!inventoryData?.data && !isLoading && Object.keys(filters).length === 0 && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
+              <div className="flex gap-3">
+                <AlertCircle className="h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                <div>
+                  <p className="font-semibold text-blue-900 dark:text-blue-300">
+                    💡 Hướng dẫn sử dụng
+                  </p>
+                  <p className="mt-1 text-sm text-blue-800 dark:text-blue-400">
+                    Vui lòng chọn bộ lọc và nhấn "Áp dụng" để xem báo cáo
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
-      {/* Loading State */}
-      {isLoading && (
-        <div className="flex min-h-[400px] items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
-            <p className="text-gray-600 dark:text-gray-400">Đang tải dữ liệu...</p>
-          </div>
+          {inventoryData && (
+            <>
+              {/* KPI Cards */}
+              <InventoryKPICards
+                totalValue={inventoryData.summary?.totalValue || 0}
+                totalSKUs={inventoryData.summary?.totalItems || 0}
+                lowStockCount={inventoryData.summary?.lowStockItems || 0}
+                outOfStockCount={inventoryData.data?.filter((item: any) => item.availableQuantity === 0).length || 0}
+                reservedQuantity={inventoryData.data?.reduce((sum: number, item: any) => sum + item.reservedQuantity, 0) || 0}
+                capacityUsage={0}
+                isLoading={isLoading}
+              />
+
+              {/* Charts */}
+              <InventoryCharts
+                byType={inventoryData.byType || []}
+                topProducts={inventoryData.topProducts || []}
+                flowByDay={inventoryData.flowByDay}
+                isLoading={isLoading}
+              />
+
+              {/* Main Data Table */}
+              <InventoryDataTable
+                data={inventoryData.data?.map((item: any) => ({
+                  productId: item.productId,
+                  sku: item.sku,
+                  productName: item.productName,
+                  unit: item.unit,
+                  imageUrl: item.imageUrl,
+                  beginningQuantity: 0,
+                  importQuantity: 0,
+                  exportQuantity: 0,
+                  endingQuantity: item.quantity,
+                  availableQuantity: item.availableQuantity,
+                  reservedQuantity: item.reservedQuantity,
+                  minStockLevel: item.minStockLevel,
+                  unitPrice: item.unitPrice,
+                  totalValue: item.totalValue,
+                  status:
+                    item.availableQuantity === 0
+                      ? "critical"
+                      : item.availableQuantity < item.minStockLevel
+                        ? "low"
+                        : "safe",
+                  categoryName: item.categoryName || "",
+                  warehouseName: item.warehouseName || "",
+                })) || []}
+                isLoading={isLoading}
+                onExport={handleExport}
+                showStockFlow={false}
+              />
+            </>
+          )}
         </div>
       )}
 
-      {/* Report Content */}
-      {!isLoading && report && (
-        <>
-          {/* Summary Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Total Items */}
-            <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 dark:bg-blue-900/30">
-                  <Package className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+      {activeTab === "stock-flow" && (
+        <div className="space-y-6">
+          {!stockFlowData && !isLoading && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
+              <div className="flex gap-3">
+                <AlertCircle className="h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                <div>
+                  <p className="font-semibold text-blue-900 dark:text-blue-300">
+                    📅 Chọn khoảng thời gian
+                  </p>
+                  <p className="mt-1 text-sm text-blue-800 dark:text-blue-400">
+                    Vui lòng chọn từ ngày - đến ngày và nhấn "Áp dụng" để xem báo cáo nhập-xuất-tồn
+                  </p>
                 </div>
               </div>
-              <div className="mt-4">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tổng sản phẩm
-                </p>
-                <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatNumber(report.summary.totalItems)}
-                </p>
-              </div>
             </div>
-
-            {/* Total Value */}
-            <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-                  <BarChart3 className="h-6 w-6 text-green-600 dark:text-green-400" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tổng giá trị
-                </p>
-                <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatCurrencyVND(report.summary.totalValue)}
-                </p>
-              </div>
-            </div>
-
-            {/* Low Stock */}
-            <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900/30">
-                  <AlertCircle className="h-6 w-6 text-yellow-600 dark:text-yellow-400" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tồn kho thấp
-                </p>
-                <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatNumber(report.summary.lowStockItems)}
-                </p>
-              </div>
-            </div>
-
-            {/* Out of Stock */}
-            <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-              <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-                  <TrendingDown className="h-6 w-6 text-red-600 dark:text-red-400" />
-                </div>
-              </div>
-              <div className="mt-4">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Hết hàng
-                </p>
-                <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatNumber(report.summary.outOfStockItems)}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Charts */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {/* Inventory by Type */}
-            <ReportCard title="Tồn kho theo loại sản phẩm">
-              <ReactApexChart
-                options={typeChartOptions}
-                series={typeChartSeries}
-                type="bar"
-                height={300}
-              />
-            </ReportCard>
-
-            {/* Inventory by Warehouse */}
-            <ReportCard title="Tồn kho theo kho">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                  <thead className="bg-gray-50 dark:bg-gray-800">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Kho
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Số lượng
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Giá trị
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        SP
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
-                    {report.byWarehouse.map((warehouse) => (
-                      <tr key={warehouse.warehouseId}>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
-                          {warehouse.warehouseName}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                          {formatNumber(warehouse.totalQuantity)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                          {formatCurrencyVND(warehouse.totalValue)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-500 dark:text-gray-400">
-                          {formatNumber(warehouse.itemCount)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </ReportCard>
-          </div>
-
-          {/* Inventory Items Table */}
-          <ReportCard
-            title="Chi tiết tồn kho"
-            headerActions={
-              <ExportButton
-                data={report.items}
-                filename="bao_cao_ton_kho"
-                title="Báo cáo tồn kho"
-                columns={[
-                  { header: "Mã SP", key: "productCode" },
-                  { header: "Tên sản phẩm", key: "productName" },
-                  { header: "Danh mục", key: "category" },
-                  { header: "Kho", key: "warehouse" },
-                  { header: "Số lượng", key: "quantity", format: formatNumber },
-                  { header: "Tồn kho tối thiểu", key: "minStock", format: formatNumber },
-                  { header: "Giá trị", key: "value", format: formatCurrencyVND },
-                  {
-                    header: "Trạng thái",
-                    key: "status",
-                    format: (val) => {
-                      const labels: Record<string, string> = {
-                        normal: "Bình thường",
-                        low: "Tồn kho thấp",
-                        out_of_stock: "Hết hàng",
-                      };
-                      return labels[val] || val;
-                    },
-                  },
-                ]}
-              />
-            }
-          >
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead className="bg-gray-50 dark:bg-gray-800">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Mã SP
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Tên sản phẩm
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Danh mục
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Kho
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Số lượng
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Min
-                    </th>
-                    <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Giá trị
-                    </th>
-                    <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Trạng thái
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
-                  {report.items.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500">
-                        Không có dữ liệu
-                      </td>
-                    </tr>
-                  ) : (
-                    report.items.map((item) => (
-                      <tr key={`${item.productId}-${item.warehouse}`}>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
-                          {item.productCode}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
-                          {item.productName}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                          {item.category}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-500 dark:text-gray-400">
-                          {item.warehouse}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                          {formatNumber(item.quantity)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-500 dark:text-gray-400">
-                          {formatNumber(item.minStock)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                          {formatCurrencyVND(item.value)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-center">
-                          {getStatusBadge(item.status)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </ReportCard>
-
-          {/* Slow Moving Products */}
-          {report.slowMoving && report.slowMoving.length > 0 && (
-            <ReportCard title="Sản phẩm tồn kho chậm">
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                  <thead className="bg-gray-50 dark:bg-gray-800">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Mã SP
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Tên sản phẩm
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Số lượng tồn
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                        Giá trị
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
-                    {report.slowMoving.map((item) => (
-                      <tr key={item.productId}>
-                        <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
-                          {item.productCode}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-900 dark:text-white">
-                          {item.productName}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                          {formatNumber(item.quantity)}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                          {formatCurrencyVND(item.value)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </ReportCard>
           )}
-        </>
+
+          {stockFlowData && (
+            <InventoryDataTable
+              data={stockFlowData?.map((item: any) => ({
+                productId: item.productId,
+                sku: item.sku,
+                productName: item.productName,
+                unit: item.unit || "",
+                beginningQuantity: item.beginningQuantity,
+                importQuantity: item.importQuantity,
+                exportQuantity: item.exportQuantity,
+                endingQuantity: item.endingQuantity,
+                availableQuantity: item.endingQuantity,
+                reservedQuantity: 0,
+                minStockLevel: 0,
+                unitPrice: 0,
+                totalValue: 0,
+                status: "safe",
+                categoryName: item.categoryName,
+              })) || []}
+              isLoading={isLoading}
+              onExport={handleExport}
+              showStockFlow={true}
+            />
+          )}
+        </div>
       )}
 
-      {/* No Data State */}
-      {!isLoading && !report && (
-        <div className="flex min-h-[400px] items-center justify-center rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-          <div className="text-center">
-            <Package className="mx-auto h-12 w-12 text-gray-400" />
-            <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
-              Không có dữ liệu báo cáo
-            </p>
-          </div>
+      {activeTab === "batch-expiry" && (
+        <div className="space-y-6">
+          {!batchExpiryData && !isLoading && (
+            <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
+              <div className="flex gap-3">
+                <AlertCircle className="h-5 w-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                <div>
+                  <p className="font-semibold text-blue-900 dark:text-blue-300">
+                    🔍 Chọn bộ lọc
+                  </p>
+                  <p className="mt-1 text-sm text-blue-800 dark:text-blue-400">
+                    Vui lòng chọn bộ lọc và nhấn "Áp dụng" để xem báo cáo hạn sử dụng
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+          {batchExpiryData && (
+            <BatchExpiryReport
+              data={batchExpiryData.map((item: any) => ({
+                productId: 0,
+                productName: item.productName,
+                sku: item.sku,
+                batchNumber: item.batchNumber,
+                expiryDate: item.expiryDate,
+                warehouse: item.warehouse,
+                daysRemaining: item.daysRemaining,
+                quantity: item.quantity,
+                status: item.status,
+              })) || []}
+              isLoading={isLoading}
+              onExport={handleExport}
+            />
+          )}
         </div>
       )}
     </div>

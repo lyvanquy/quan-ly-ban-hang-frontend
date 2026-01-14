@@ -235,7 +235,7 @@ export default function CustomerTable({
                         <Can permission="create_payment_receipt">
                           <DropdownItem
                             tag="a"
-                            href={`/payment-receipts/create?customerId=${customer.id}`}
+                            href={`/finance/receipts/create?customerId=${customer.id}`}
                             onItemClick={() => setOpenDropdownId(null)}
                             className="text-amber-600! hover:bg-amber-50! dark:text-amber-400! dark:hover:bg-amber-900/20!"
                           >

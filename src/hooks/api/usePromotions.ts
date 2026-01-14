@@ -1,8 +1,3 @@
-/**
- * Promotions API Hooks
- * React Query hooks for promotions management
- */
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import type {
@@ -43,28 +38,24 @@ export const promotionKeys = {
 // QUERY HOOKS
 // =====================================================
 
-/**
- * Get promotions list with filters
- */
+// Get promotions list with filters
 export function usePromotions(
-  filters?: PromotionFilters & PaginationParams
+  filters?: PromotionFilters & PaginationParams 
 ) {
   return useQuery({
     queryKey: promotionKeys.list(filters),
     queryFn: async () => {
       const response = await api.get<
-        ApiResponse<{ promotions: Promotion[]; meta: PaginationMeta }>
+        ApiResponse<Promotion[] >
       >("/promotions", {
         params: filters,
       });
-      return response.data;
+      return response;
     },
   });
 }
 
-/**
- * Get single promotion by ID
- */
+// Get single promotion by ID
 export function usePromotion(id: number) {
   return useQuery({
     queryKey: promotionKeys.detail(id),
@@ -72,16 +63,13 @@ export function usePromotion(id: number) {
       const response = await api.get<ApiResponse<Promotion>>(
         `/promotions/${id}`
       );
-      return response.data;
+      return response;
     },
     enabled: !!id,
   });
 }
 
-/**
- * Get active promotions
- * Promotions currently running (status = active, within date range)
- */
+// Get active promotions
 export function useActivePromotions(filters?: {
   applicableTo?: string;
   customerId?: number;
@@ -95,14 +83,12 @@ export function useActivePromotions(filters?: {
           params: filters,
         }
       );
-      return response.data;
+      return response;
     },
   });
 }
 
-/**
- * Get promotion statistics
- */
+// Get promotion statistics
 export function usePromotionStatistics(filters?: PromotionFilters) {
   return useQuery({
     queryKey: promotionKeys.statistics(filters),
@@ -113,7 +99,7 @@ export function usePromotionStatistics(filters?: PromotionFilters) {
           params: filters,
         }
       );
-      return response.data;
+      return response;
     },
   });
 }
@@ -122,9 +108,7 @@ export function usePromotionStatistics(filters?: PromotionFilters) {
 // MUTATION HOOKS
 // =====================================================
 
-/**
- * Create new promotion
- */
+// Create new promotion
 export function useCreatePromotion() {
   const queryClient = useQueryClient();
 
@@ -147,16 +131,14 @@ export function useCreatePromotion() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message ||
+        error?.error?.message ||
           "Tạo chương trình khuyến mãi thất bại!"
       );
     },
   });
 }
 
-/**
- * Update promotion
- */
+// Update promotion
 export function useUpdatePromotion() {
   const queryClient = useQueryClient();
 
@@ -188,17 +170,14 @@ export function useUpdatePromotion() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message ||
+        error?.error?.message ||
           "Cập nhật chương trình khuyến mãi thất bại!"
       );
     },
   });
 }
 
-/**
- * Approve promotion
- * Change status from pending to active
- */
+// Approve promotion
 export function useApprovePromotion() {
   const queryClient = useQueryClient();
 
@@ -233,17 +212,14 @@ export function useApprovePromotion() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message ||
+        error?.error?.message ||
           "Phê duyệt chương trình khuyến mãi thất bại!"
       );
     },
   });
 }
 
-/**
- * Cancel promotion
- * Change status to cancelled
- */
+// Cancel promotion
 export function useCancelPromotion() {
   const queryClient = useQueryClient();
 
@@ -280,17 +256,14 @@ export function useCancelPromotion() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message ||
+        error?.error?.message ||
           "Hủy chương trình khuyến mãi thất bại!"
       );
     },
   });
 }
 
-/**
- * Delete promotion (hard delete)
- * Only for pending promotions
- */
+// Delete promotion (hard delete)
 export function useDeletePromotion() {
   const queryClient = useQueryClient();
 
@@ -312,17 +285,14 @@ export function useDeletePromotion() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message ||
+        error?.error?.message ||
           "Xóa chương trình khuyến mãi thất bại!"
       );
     },
   });
 }
 
-/**
- * Apply promotion to order
- * Test if promotion is applicable and calculate discount
- */
+// Apply promotion to order
 export function useApplyPromotion() {
   return useMutation({
     mutationFn: async ({
@@ -340,16 +310,13 @@ export function useApplyPromotion() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Áp dụng khuyến mãi thất bại!"
+        error?.error?.message || "Áp dụng khuyến mãi thất bại!"
       );
     },
   });
 }
 
-/**
- * Auto-expire promotions
- * For cron job or manual trigger
- */
+// Auto-expire promotions
 export function useAutoExpirePromotions() {
   const queryClient = useQueryClient();
 
@@ -376,7 +343,33 @@ export function useAutoExpirePromotions() {
     },
     onError: (error: any) => {
       toast.error(
-        error?.response?.data?.message || "Cập nhật trạng thái thất bại!"
+        error?.error?.message || "Cập nhật trạng thái thất bại!"
+      );
+    },
+  });
+}
+
+// Refresh promotions cache
+export function useRefreshPromotions() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      // Invalidate all promotion queries to force refetch
+      await queryClient.invalidateQueries({
+        queryKey: promotionKeys.lists(),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: promotionKeys.statistics(),
+      });
+      return { success: true };
+    },
+    onSuccess: () => {
+      toast.success("Dữ liệu đã được làm mới!");
+    },
+    onError: (error: any) => {
+      toast.error(
+        error?.response?.data?.message || "Không thể làm mới dữ liệu!"
       );
     },
   });

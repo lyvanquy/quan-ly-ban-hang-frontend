@@ -8,6 +8,7 @@ import Button from "@/components/ui/button/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import CustomerTable from "@/components/customers/CustomerTable";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import { GradientCard, FinancialCard, ProgressCard, MiniListCard } from "@/components/ui/card/StatCards";
 import { ApiResponse, Customer, CustomerStatus, CustomerType, CustomerClassification, DebtStatus, CustomerCard } from "@/types";
 import { Plus, Users, AlertCircle, DollarSign, Download, Upload, X, RotateCcw, SearchIcon } from "lucide-react";
 import { VIETNAM_PROVINCES } from "@/types";
@@ -417,144 +418,59 @@ export default function CustomersPage() {
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
-                className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-gray-50 p-6 shadow-sm dark:border-gray-800 dark:from-gray-900 dark:to-gray-800 min-h-[160px] flex flex-col animate-pulse"
-              >
-                <div className="flex items-start justify-between relative z-10 flex-1">
-                  <div className="flex-1 pr-4">
-                    <div className="mb-2 h-4 w-24 rounded bg-gray-300 dark:bg-gray-700" />
-                    <div className="mt-3 h-10 w-32 rounded bg-gray-300 dark:bg-gray-700" />
-                  </div>
-                  <div className="relative flex-shrink-0">
-                    <div className="h-12 w-12 rounded-xl bg-gray-300 dark:bg-gray-700" />
-                  </div>
-                </div>
-                <div className="mt-auto pt-4 border-t border-gray-200 dark:border-gray-700">
-                  <div className="h-3 w-20 rounded bg-gray-300 dark:bg-gray-700" />
-                </div>
-              </div>
+                className="h-40 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-700 rounded-xl border border-gray-200 dark:border-gray-700 animate-pulse"
+              />
             ))}
           </>
         ) : (
           <>
-            {/* Card 1: Total Customers */}
-            <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950 min-h-[160px] flex flex-col">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-start justify-between relative z-10 flex-1">
-            <div className="flex-1 pr-4">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Tổng khách hàng</p>
-              <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
-                {cards?.total}
-              </p>
-            </div>
-            <div className="relative flex-shrink-0">
-              <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Users className="h-7 w-7 text-blue-600 dark:text-blue-400" />
-              </div>
-            </div>
-          </div>
-          <div className="mt-auto pt-4 border-t border-blue-200 dark:border-blue-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              {cards?.newThisMonth > 0 ? `+${cards?.newThisMonth} tháng này` : "Không có KH mới"}
-            </p>
-          </div>
-            </div>
+            {/* Card 1: Total Customers - GRADIENT CARD */}
+            <GradientCard
+              title="Tổng khách hàng"
+              value={cards?.total || 0}
+              icon={Users}
+              color="blue"
+              trend={cards?.newThisMonth && cards?.total 
+                ? Math.round((cards.newThisMonth / cards.total) * 100)
+                : 0
+              }
+            />
 
-            {/* Card 2: Total Receivables */}
-            <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-red-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-red-950 min-h-[160px] flex flex-col">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-3xl -z-0" />
-            <div className="flex items-start justify-between relative z-10 flex-1">
-              <div className="flex-1 pr-4">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Tổng công nợ</p>
-                <p className="mt-3 text-2xl font-bold text-red-600 dark:text-red-400 transition-all duration-300 group-hover:scale-110 line-clamp-2">
-                  {formatCurrency(cards?.totalDebt)}
-                </p>
-              </div>
-              <div className="relative flex-shrink-0">
-                <div className="absolute inset-0 bg-red-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                <div className="relative border-2 border-red-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                  <DollarSign className="h-7 w-7 text-red-600 dark:text-red-400" />
-                </div>
-              </div>
-            </div>
-            <div className="mt-auto pt-4 border-t border-red-200 dark:border-red-900">
-              <p className="text-xs text-gray-500 dark:text-gray-500">Cần theo dõi</p>
-            </div>
-            </div>
-
-            {/* Card 3: Over Credit Limit - Clickable */}
-            <button
+            {/* Card 2: Total Debt - FINANCIAL CARD */}
+            <FinancialCard
+              title="Tổng công nợ"
+              value={formatCurrency(cards?.totalDebt || 0)}
+              icon={DollarSign}
+              color="red"
+              description="Cần theo dõi"
               onClick={() => {
-                setCreditLimitFilterActive(true);
+                setdebtStatusFilter("with-debt");
                 setStatusFilter("all");
               }}
-              className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-orange-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-orange-950 cursor-pointer text-left min-h-[160px] flex flex-col"
-            >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full blur-3xl -z-0" />
-              <div className="flex items-start justify-between relative z-10 flex-1">
-                <div className="flex-1 pr-4">
-                  <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Vượt hạn mức</p>
-                  <p className="mt-3 text-3xl font-bold text-orange-600 dark:text-orange-400 transition-all duration-300 group-hover:scale-110">
-                    {cards?.overLimit}
-                  </p>
-                </div>
-                <div className="relative flex-shrink-0">
-                  <div className="absolute inset-0 bg-orange-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                  <div className="relative border-2 border-orange-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <AlertCircle className="h-7 w-7 text-orange-600 dark:text-orange-400" />
-                  </div>
-                </div>
-              </div>
-              <div className="mt-auto pt-4 border-t border-orange-200 dark:border-orange-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">Click để lọc</p>
-              </div>
-            </button>
+            />
 
-            {/* Card 4: Customer Segmentation */}
-            <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-purple-950 min-h-[160px] flex flex-col">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
-            <div className="relative z-10 flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400 mb-3">Phân loại KH</p>
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-700 dark:text-gray-300 flex items-center">
-                    <span className="inline-block w-2 h-2 rounded-full bg-blue-500 mr-2 flex-shrink-0"></span>
-                    <span>Bán lẻ</span>
-                  </span>
-                  <span className="font-semibold text-gray-900 dark:text-white ml-2 flex-shrink-0">
-                    {cards?.byClassification.retail}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-700 dark:text-gray-300 flex items-center">
-                    <span className="inline-block w-2 h-2 rounded-full bg-green-500 mr-2 flex-shrink-0"></span>
-                    <span>Bán sỉ</span>
-                  </span>
-                  <span className="font-semibold text-gray-900 dark:text-white ml-2 flex-shrink-0">
-                    {cards?.byClassification.wholesale}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-700 dark:text-gray-300 flex items-center">
-                    <span className="inline-block w-2 h-2 rounded-full bg-purple-500 mr-2 flex-shrink-0"></span>
-                    <span>VIP</span>
-                  </span>
-                  <span className="font-semibold text-gray-900 dark:text-white ml-2 flex-shrink-0">
-                    {cards?.byClassification.vip}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-gray-700 dark:text-gray-300 flex items-center">
-                    <span className="inline-block w-2 h-2 rounded-full bg-amber-500 mr-2 flex-shrink-0"></span>
-                    <span>Đại lý</span>
-                  </span>
-                  <span className="font-semibold text-gray-900 dark:text-white ml-2 flex-shrink-0">
-                    {cards?.byClassification.distributor}
-                  </span>
-                </div>
-              </div>
-            </div>
-            </div>
+            {/* Card 3: Over Credit Limit - PROGRESS CARD */}
+            <ProgressCard
+              title="Vượt hạn mức"
+              value={cards?.overLimit || 0}
+              subValue={`${cards?.total || 0}`}
+              color="orange"
+              trend={cards?.overLimit && cards?.total
+                ? Math.round((cards.overLimit / cards.total) * 100)
+                : 0
+              }
+            />
+
+            {/* Card 4: Customer Segmentation - MINI LIST CARD */}
+            <MiniListCard
+              title="Phân loại khách hàng"
+              items={[
+                { label: "Bán lẻ", value: cards?.byClassification.retail || 0 },
+                { label: "Bán sỉ", value: cards?.byClassification.wholesale || 0 },
+                { label: "VIP", value: cards?.byClassification.vip || 0 },
+                { label: "Đại lý", value: cards?.byClassification.distributor || 0 },
+              ]}
+            />
           </>
         )}
       </div>

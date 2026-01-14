@@ -50,9 +50,6 @@ export interface PromotionConditions {
   [key: string]: any;
 }
 
-/**
- * Promotion Entity
- */
 export interface Promotion extends BaseEntity {
   promotionCode: string;
   promotionName: string;
@@ -120,9 +117,7 @@ export interface CreatePromotionDto {
   products?: CreatePromotionProductDto[];
 }
 
-/**
- * Create Promotion Product DTO
- */
+// Create Promotion Product DTO
 export interface CreatePromotionProductDto {
   productId: number;
   discountValueOverride?: number;
@@ -132,9 +127,7 @@ export interface CreatePromotionProductDto {
   note?: string;
 }
 
-/**
- * Update Promotion DTO
- */
+// Update Promotion DTO
 export interface UpdatePromotionDto {
   promotionName?: string;
   discountValue?: number;
@@ -152,24 +145,17 @@ export interface UpdatePromotionDto {
   products?: CreatePromotionProductDto[];
 }
 
-/**
- * Approve Promotion DTO
- */
+// Approve Promotion DTO
 export interface ApprovePromotionDto {
   notes?: string;
 }
 
-/**
- * Cancel Promotion DTO
- */
+// Cancel Promotion DTO
 export interface CancelPromotionDto {
   reason: string;
 }
 
-/**
- * Apply Promotion DTO
- * For testing if promotion applies to an order
- */
+// Apply Promotion DTO
 export interface ApplyPromotionDto {
   orderId?: number;
   customerId?: number;
@@ -181,9 +167,7 @@ export interface ApplyPromotionDto {
   }[];
 }
 
-/**
- * Apply Promotion Result
- */
+// Apply Promotion Result
 export interface ApplyPromotionResult {
   applicable: boolean;
   reason?: string;
@@ -199,16 +183,13 @@ export interface ApplyPromotionResult {
 // FILTERS
 // =====================================================
 
-/**
- * Promotion Filters
- */
+// Promotion Filters
 export interface PromotionFilters {
   promotionType?: PromotionType | PromotionType[];
   status?: PromotionStatus | PromotionStatus[];
   applicableTo?: ApplicableTo | ApplicableTo[];
   fromDate?: string;
   toDate?: string;
-  search?: string; // Search by code or name
   isRecurring?: boolean;
   hasProducts?: boolean;
 }
@@ -217,63 +198,21 @@ export interface PromotionFilters {
 // STATISTICS
 // =====================================================
 
-/**
- * Promotion Statistics
- */
+// Promotion Statistics
 export interface PromotionStatistics {
   totalPromotions: number;
   activePromotions: number;
   pendingPromotions: number;
   expiredPromotions: number;
+  expiringPromotions: number; // Promotions expiring in 3-7 days
   totalUsage: number;
   totalDiscountAmount: number; // Total discount given (if tracked)
   averageDiscountPerOrder?: number;
+  usageByDay?: UsageByDay[]; // For sparkline chart
 }
 
-// =====================================================
-// HELPERS
-// =====================================================
-
-/**
- * Promotion Type Labels
- */
-export const PROMOTION_TYPE_LABELS: Record<PromotionType, string> = {
-  percent_discount: "Giảm theo %",
-  fixed_discount: "Giảm cố định",
-  buy_x_get_y: "Mua X tặng Y",
-  gift: "Tặng quà",
-};
-
-/**
- * Promotion Status Labels
- */
-export const PROMOTION_STATUS_LABELS: Record<PromotionStatus, string> = {
-  pending: "Chờ duyệt",
-  active: "Đang hoạt động",
-  expired: "Đã hết hạn",
-  cancelled: "Đã hủy",
-};
-
-/**
- * Applicable To Labels
- */
-export const APPLICABLE_TO_LABELS: Record<ApplicableTo, string> = {
-  all: "Tất cả sản phẩm",
-  category: "Theo danh mục",
-  product_group: "Theo nhóm sản phẩm",
-  specific_product: "Sản phẩm cụ thể",
-  customer_group: "Theo nhóm khách hàng",
-};
-
-/**
- * Days of Week Labels
- */
-export const DAYS_OF_WEEK: Record<number, string> = {
-  0: "Chủ nhật",
-  1: "Thứ 2",
-  2: "Thứ 3",
-  3: "Thứ 4",
-  4: "Thứ 5",
-  5: "Thứ 6",
-  6: "Thứ 7",
-};
+// Usage by Day (for sparkline)
+export interface UsageByDay {
+  date: string; // YYYY-MM-DD format
+  count: number; // Usage count on that day
+}

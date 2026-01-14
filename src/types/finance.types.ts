@@ -1,5 +1,6 @@
 import type { BaseEntity } from "./common.types";
 import type { Customer } from "./customer.types";
+import { SalesOrder } from "./sales.types";
 import type { User } from "./user.types";
 
 // Receipt Type
@@ -8,17 +9,27 @@ export type ReceiptType = "sales" | "debt_collection" | "refund" | "other";
 // Payment Method (for receipts)
 export type ReceiptPaymentMethod = "cash" | "transfer" | "card";
 
-// Create Payment Receipt DTO
-export interface CreatePaymentReceiptDto {
+// Payment Receipt
+export interface PaymentReceipt extends BaseEntity {
+  receiptCode: string;
   receiptType: ReceiptType;
   customerId: number;
-  orderId?: number;
+  customer?: Customer;
+  orderId: number;
+  order?: SalesOrder;
   amount: number;
   paymentMethod: ReceiptPaymentMethod;
   bankName?: string;
   transactionReference?: string;
   receiptDate: string;
+  approvedBy?: number;
+  approver?: User;
+  approvedAt?: string;
+  isPosted: boolean;
   notes?: string;
+  createdBy: number;
+  creator?: User;
+  isVerified?: boolean;
 }
 
 // Update Payment Receipt DTO

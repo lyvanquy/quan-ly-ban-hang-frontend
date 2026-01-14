@@ -1,15 +1,10 @@
 "use client";
 
-/**
- * Warehouse Selector Component
- * Cho phép chọn kho xuất hàng khi tạo đơn hàng
- * Chỉ hiển thị: finished_product & goods warehouses
- */
-
 import React, { useMemo } from "react";
 import { useWarehouses } from "@/hooks/api";
-import { Warehouse, ApiResponse } from "@/types";
+import type { Warehouse, ApiResponse, SalesChannel } from "@/types";
 import { Package, AlertCircle } from "lucide-react";
+import SearchableSelect, { SelectOption } from "@/components/ui/SearchableSelect";
 import { WAREHOUSE_TYPE_LABELS } from "@/lib/constants";
 
 interface WarehouseSelectorProps {
@@ -17,7 +12,7 @@ interface WarehouseSelectorProps {
   onSelect: (warehouseId: number | null) => void;
   disabled?: boolean;
   required?: boolean;
-  salesChannel?: "retail" | "wholesale" | "online" | "distributor";
+  salesChannel?: SalesChannel;
 }
 
 export default function WarehouseSelector({
@@ -45,6 +40,15 @@ export default function WarehouseSelector({
   const selectedWarehouse = useMemo(
     () => availableWarehouses.find((w) => w.id === selectedWarehouseId),
     [availableWarehouses, selectedWarehouseId]
+  );
+
+  // Convert warehouses to select options
+  const warehouseOptions: SelectOption[] = useMemo(
+    () => availableWarehouses.map((w) => ({
+      value: w.id,
+      label: `${w.warehouseName} (${WAREHOUSE_TYPE_LABELS[w.warehouseType]})`,
+    })),
+    [availableWarehouses]
   );
 
   return (
@@ -93,19 +97,15 @@ export default function WarehouseSelector({
               </div>
             </div>
           ) : (
-            <select
-              value=""
-              onChange={(e) => onSelect(e.target.value ? parseInt(e.target.value) : null)}
-              disabled={disabled}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:bg-gray-100 disabled:cursor-not-allowed dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            >
-              <option value="">-- Chọn kho xuất hàng --</option>
-              {availableWarehouses.map((warehouse) => (
-                <option key={warehouse.id} value={warehouse.id}>
-                  {warehouse.warehouseName} ({WAREHOUSE_TYPE_LABELS[warehouse.warehouseType]})
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              options={warehouseOptions}
+              value={selectedWarehouseId || ""}
+              onChange={(value) => onSelect(value ? Number(value) : null)}
+              placeholder="Chọn kho xuất hàng..."
+              isLoading={isLoading}
+              isDisabled={disabled}
+              isClearable={false}
+            />
           )}
 
           {required && !selectedWarehouseId && (

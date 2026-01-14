@@ -1,40 +1,23 @@
 "use client";
 
-/**
- * Receipt Form Component
- * Form tạo/sửa phiếu thu
- */
-
 import React, { useState, useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import type { CreatePaymentReceiptDto, ReceiptType, ReceiptPaymentMethod } from "@/types";
+import { useCustomers } from "@/hooks/api";
 import CustomerSelector from "../sales/CustomerSelector";
+import OrderSelector from "../sales/OrderSelector";
 import Button from "@/components/ui/button/Button";
-import { Calendar, DollarSign, FileText, CreditCard, Building2 } from "lucide-react";
+import { Calendar, DollarSign, FileText, CreditCard, Building2, X } from "lucide-react";
 import { format } from "date-fns";
-
-// Validation Schema
-const receiptSchema = z.object({
-  receiptType: z.enum(["sales", "debt_collection", "refund", "other"]),
-  customerId: z.number().min(1, "Vui lòng chọn khách hàng"),
-  orderId: z.number().optional(),
-  amount: z.number().min(0.01, "Số tiền phải lớn hơn 0"),
-  paymentMethod: z.enum(["cash", "transfer", "card"]),
-  bankName: z.string().optional(),
-  transactionReference: z.string().optional(),
-  receiptDate: z.string().min(1, "Vui lòng chọn ngày thu"),
-  notes: z.string().optional(),
-});
-
-type ReceiptFormData = z.infer<typeof receiptSchema>;
+import { type PaymentReceiptFormData, paymentReceiptSchema } from "@/lib/validations";
+import { Customer } from "@/types";
 
 interface ReceiptFormProps {
-  initialData?: Partial<CreatePaymentReceiptDto>;
-  onSubmit: (data: CreatePaymentReceiptDto) => void | Promise<void>;
+  initialData?: Partial<PaymentReceiptFormData>;
+  onSubmit: (data: PaymentReceiptFormData) => void | Promise<void>;
   onCancel?: () => void;
   loading?: boolean;
+  isEdit?: boolean;
 }
 
 export default function ReceiptForm({
@@ -42,10 +25,16 @@ export default function ReceiptForm({
   onSubmit,
   onCancel,
   loading = false,
+  isEdit = false,
 }: ReceiptFormProps) {
   const [showBankFields, setShowBankFields] = useState(
     initialData?.paymentMethod === "transfer" || false
   );
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+
+  // Fetch customers
+  const { data: customersData } = useCustomers({ status: "active", limit: 1000 });
+  const customers = (customersData?.data || []) as Customer[];
 
   const {
     register,
@@ -54,8 +43,8 @@ export default function ReceiptForm({
     watch,
     formState: { errors },
     setValue,
-  } = useForm<ReceiptFormData>({
-    resolver: zodResolver(receiptSchema),
+  } = useForm<PaymentReceiptFormData>({
+    resolver: zodResolver(paymentReceiptSchema),
     defaultValues: {
       receiptType: initialData?.receiptType || "sales",
       customerId: initialData?.customerId,
@@ -75,8 +64,18 @@ export default function ReceiptForm({
     setShowBankFields(paymentMethod === "transfer");
   }, [paymentMethod]);
 
-  const handleFormSubmit = async (data: ReceiptFormData) => {
-    await onSubmit(data as CreatePaymentReceiptDto);
+  // Sync selectedCustomer when initialData or customers change
+  useEffect(() => {
+    if (initialData?.customerId && customers.length > 0) {
+      const customer = customers.find(c => c.id === initialData.customerId);
+      if (customer) {
+        setSelectedCustomer(customer);
+      }
+    }
+  }, [initialData?.customerId, customers]);
+
+  const handleFormSubmit = async (data: PaymentReceiptFormData) => {
+    await onSubmit(data as PaymentReceiptFormData);
   };
 
   return (
@@ -110,9 +109,11 @@ export default function ReceiptForm({
           control={control}
           render={({ field }) => (
             <CustomerSelector
-              value={field.value}
-              onChange={(customerId) => field.onChange(customerId)}
-              placeholder="Chọn khách hàng..."
+              selectedCustomer={selectedCustomer}
+              onSelect={(customer) => {
+                setSelectedCustomer(customer)
+                field.onChange(customer?.id)
+              }}
             />
           )}
         />
@@ -121,21 +122,22 @@ export default function ReceiptForm({
         )}
       </div>
 
-      {/* Order ID (optional) */}
-      <div>
-        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-          Mã đơn hàng (tùy chọn)
-        </label>
-        <input
-          type="number"
-          {...register("orderId", { valueAsNumber: true })}
-          placeholder="Nhập ID đơn hàng nếu có"
-          className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-        />
-        {errors.orderId && (
-          <p className="mt-1 text-sm text-red-600">{errors.orderId.message}</p>
+      {/* Order Selector (optional) */}
+      <Controller
+        name="orderId"
+        control={control}
+        render={({ field }) => (
+          <OrderSelector
+            customerId={selectedCustomer?.id}
+            value={field.value}
+            onChange={(orderId) => field.onChange(orderId)}
+            placeholder="Nhập tên khách hàng để tìm đơn hàng..."
+          />
         )}
-      </div>
+      />
+      {errors.orderId && (
+        <p className="mt-1 text-sm text-red-600">{errors.orderId.message}</p>
+      )}
 
       {/* Amount & Receipt Date */}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -298,14 +300,16 @@ export default function ReceiptForm({
       </div>
 
       {/* Actions */}
-      <div className="flex gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
+      <div className="flex items-center justify-end gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel} className="flex-1">
+          <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={loading}>
+            <X className="mr-2 h-4 w-4" />
             Hủy
           </Button>
         )}
-        <Button type="submit" variant="primary" loading={loading} className="flex-1">
-          {initialData ? "Cập nhật" : "Tạo phiếu thu"}
+        <Button type="submit" variant="primary" disabled={loading} size="sm">
+          <FileText className="mr-2 h-4 w-4" />
+          {loading ? "Đang lưu..." : isEdit ? "Cập nhật phiếu thu" : "Tạo phiếu thu"}
         </Button>
       </div>
     </form>

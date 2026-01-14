@@ -27,59 +27,140 @@ const COLORS = {
   orange: { bg: 'bg-orange-50', text: 'text-orange-600', border: 'border-orange-200', fill: '#f97316', badge: 'bg-orange-100 text-orange-700', gradient: 'from-orange-500 to-orange-600' },
 };
 
-// --- Variant 1: Classic ERP ---
-export const ClassicCard: React.FC<StatCardProps> = ({ title, value, icon: Icon, color = 'blue', trend }) => {
+// --- Variant 1: Classic ERP (Enhanced) ---
+export const ClassicCard: React.FC<StatCardProps> = ({ 
+  title, 
+  value, 
+  icon: Icon, 
+  color = 'blue', 
+  trend,
+  description,
+  items
+}) => {
   const styles = COLORS[color];
   
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-sm hover:shadow-md transition-shadow duration-200">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm font-medium text-gray-500 mb-1">{title}</p>
-          <h3 className={`text-2xl font-bold ${color === 'red' ? 'text-red-600' : 'text-gray-900'}`}>
+    <div className={`rounded-lg border ${styles.border} bg-white p-5 shadow-sm hover:shadow-md transition-shadow duration-200 dark:border-gray-700 dark:bg-gray-900`}>
+      <div className="flex items-start justify-between mb-4">
+        <div className="flex-1">
+          <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{title}</p>
+          <h3 className={`text-3xl font-bold ${color === 'red' ? 'text-red-600 dark:text-red-400' : color === 'indigo' ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-900 dark:text-white'}`}>
             {value}
           </h3>
-          {trend !== undefined && (
-             <div className="flex items-center mt-2 gap-1 text-xs">
-                <span className={`flex items-center font-medium ${trend >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                  {Math.abs(trend)}%
-                </span>
-                <span className="text-gray-400">so với tháng trước</span>
-             </div>
-          )}
         </div>
         <div className={`p-3 rounded-lg ${styles.bg} ${styles.text}`}>
           {Icon && <Icon size={24} strokeWidth={1.5} />}
         </div>
       </div>
+
+      {/* Trend indicator */}
+      {trend !== undefined && (
+        <div className="flex items-center mt-3 gap-1 text-xs">
+          <span className={`flex items-center font-medium ${trend >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+            {trend >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+            {Math.abs(trend)}%
+          </span>
+          <span className="text-gray-400 dark:text-gray-500">so với tháng trước</span>
+        </div>
+      )}
+
+      {/* Description */}
+      {description && (
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-3">{description}</p>
+      )}
+
+      {/* Items breakdown */}
+      {items && items.length > 0 && (
+        <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+          <div className="space-y-2">
+            {items.map((item, idx) => (
+              <div key={idx} className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  {item.color && <span className={`w-2 h-2 rounded-full ${item.color}`}></span>}
+                  <span className="text-xs text-gray-600 dark:text-gray-400">{item.label}</span>
+                </div>
+                <span className="text-xs font-semibold text-gray-900 dark:text-white">{item.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-// --- Variant 2: Minimalist with Progress ---
-export const ProgressCard: React.FC<StatCardProps> = ({ title, value, subValue, color = 'blue', trend }) => {
+// --- Variant 2: Minimalist with Progress (Enhanced) ---
+export const ProgressCard: React.FC<StatCardProps> = ({ 
+  title, 
+  value, 
+  subValue, 
+  color = 'blue', 
+  trend,
+  description,
+  items
+}) => {
     const styles = COLORS[color];
     const percentage = Math.min(Math.max((trend || 0), 0), 100);
 
+    const getProgressColor = () => {
+      switch(color) {
+        case 'red': return 'bg-red-500';
+        case 'green': return 'bg-green-500';
+        case 'orange': return 'bg-orange-500';
+        case 'yellow': return 'bg-yellow-500';
+        case 'purple': return 'bg-purple-500';
+        case 'indigo': return 'bg-indigo-500';
+        default: return 'bg-blue-500';
+      }
+    };
+
     return (
-        <div className="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+        <div className={`rounded-lg border ${styles.border} bg-white p-5 shadow-sm hover:shadow-md transition-shadow dark:border-gray-700 dark:bg-gray-900`}>
+            {/* Header with badge */}
             <div className="flex justify-between items-center mb-4">
-                <h4 className="text-sm font-semibold text-gray-600 uppercase tracking-wide">{title}</h4>
+                <h4 className="text-sm font-semibold text-gray-600 dark:text-gray-400 uppercase tracking-wide">{title}</h4>
                 <span className={`text-xs px-2 py-1 rounded-full font-medium ${styles.badge}`}>
                     {trend}%
                 </span>
             </div>
-            <div className="flex items-baseline gap-1 mb-3">
-                <span className="text-2xl font-bold text-gray-900">{value}</span>
-                {subValue && <span className="text-sm text-gray-400">/ {subValue}</span>}
+
+            {/* Main value */}
+            <div className="flex items-baseline gap-2 mb-4">
+                <span className="text-3xl font-bold text-gray-900 dark:text-white">{value}</span>
+                {subValue && <span className="text-sm text-gray-500 dark:text-gray-400">/ {subValue}</span>}
             </div>
-            <div className="w-full bg-gray-100 rounded-full h-2">
-                <div 
-                    className={`h-2 rounded-full transition-all duration-500 ${color === 'red' ? 'bg-red-500' : color === 'green' ? 'bg-green-500' : 'bg-blue-500'}`} 
-                    style={{ width: `${percentage}%` }}
-                ></div>
+
+            {/* Progress bar with gradient */}
+            <div className="mb-3">
+              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5 overflow-hidden">
+                  <div 
+                      className={`h-full transition-all duration-500 ${getProgressColor()}`} 
+                      style={{ width: `${percentage}%` }}
+                  ></div>
+              </div>
             </div>
+
+            {/* Description text */}
+            {description && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">{description}</p>
+            )}
+
+            {/* Items breakdown */}
+            {items && items.length > 0 && (
+              <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
+                <div className="space-y-2">
+                  {items.map((item, idx) => (
+                    <div key={idx} className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        {item.color && <span className={`w-2 h-2 rounded-full ${item.color}`}></span>}
+                        <span className="text-xs text-gray-600 dark:text-gray-400">{item.label}</span>
+                      </div>
+                      <span className="text-xs font-semibold text-gray-900 dark:text-white">{item.value}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
         </div>
     );
 };

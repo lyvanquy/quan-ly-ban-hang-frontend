@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * Voucher Status Component
- * Hiển thị trạng thái phiếu chi (approved/pending)
- */
-
+// Voucher Status Component
 import React from "react";
 import type { PaymentVoucher } from "@/types";
 import { CheckCircle, Clock, FileCheck } from "lucide-react";
@@ -80,10 +76,7 @@ export default function VoucherStatus({
   );
 }
 
-/**
- * Voucher Type Badge
- * Hiển thị loại phiếu chi
- */
+// Voucher Type Badge
 interface VoucherTypeBadgeProps {
   voucherType: string;
   size?: "sm" | "md" | "lg";
@@ -127,10 +120,7 @@ export function VoucherTypeBadge({ voucherType, size = "md" }: VoucherTypeBadgeP
   );
 }
 
-/**
- * Payment Method Badge
- * Hiển thị phương thức thanh toán
- */
+// Payment Method Badge
 interface PaymentMethodBadgeProps {
   paymentMethod: string;
   size?: "sm" | "md" | "lg";

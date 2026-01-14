@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Promotion Form Component
- * Form tạo/cập nhật chương trình khuyến mãi
- */
-
 import React, { useState, useEffect } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,56 +22,11 @@ import {
   Plus,
   Trash2,
   Settings,
+  X,
 } from "lucide-react";
+import { FormDatePicker } from "@/components/form/FormDatePicker";
 import { format } from "date-fns";
-
-// Validation Schema
-const promotionSchema = z.object({
-  promotionCode: z
-    .string()
-    .min(1, "Vui lòng nhập mã khuyến mãi")
-    .max(50, "Mã không được quá 50 ký tự"),
-  promotionName: z
-    .string()
-    .min(1, "Vui lòng nhập tên khuyến mãi")
-    .max(200, "Tên không được quá 200 ký tự"),
-  promotionType: z.enum([
-    "percent_discount",
-    "fixed_discount",
-    "buy_x_get_y",
-    "gift",
-  ]),
-  discountValue: z.number().min(0, "Giá trị giảm phải >= 0"),
-  maxDiscountValue: z.number().optional(),
-  startDate: z.string().min(1, "Vui lòng chọn ngày bắt đầu"),
-  endDate: z.string().min(1, "Vui lòng chọn ngày kết thúc"),
-  isRecurring: z.boolean().optional(),
-  applicableTo: z.enum([
-    "all",
-    "category",
-    "product_group",
-    "specific_product",
-    "customer_group",
-  ]),
-  minOrderValue: z.number().min(0).optional(),
-  minQuantity: z.number().int().min(0).optional(),
-  quantityLimit: z.number().int().positive().optional(),
-  conditions: z.any().optional(),
-  products: z
-    .array(
-      z.object({
-        productId: z.number().int().positive(),
-        discountValueOverride: z.number().optional(),
-        minQuantity: z.number().int().min(1).optional(),
-        giftProductId: z.number().int().positive().optional(),
-        giftQuantity: z.number().int().min(0).optional(),
-        note: z.string().optional(),
-      })
-    )
-    .optional(),
-});
-
-type PromotionFormData = z.infer<typeof promotionSchema>;
+import { CreatePromotionFormData, createPromotionSchema } from "@/lib/validations";
 
 interface PromotionFormProps {
   initialData?: Partial<CreatePromotionDto>;
@@ -96,8 +46,13 @@ export default function PromotionForm({
     initialData?.conditions || {}
   );
 
-  const { data: productsData } = useProducts({ status: "active" });
+  const { data: productsData } = useProducts({ 
+    status: "active",
+    productType: ["finished_product", "goods"],
+    limit: 1000
+  });
   const products = productsData?.data || [];
+  console.log('product', products);
 
   const {
     register,
@@ -106,8 +61,8 @@ export default function PromotionForm({
     setValue,
     control,
     formState: { errors },
-  } = useForm<PromotionFormData>({
-    resolver: zodResolver(promotionSchema),
+  } = useForm<CreatePromotionFormData>({
+    resolver: zodResolver(createPromotionSchema),
     defaultValues: {
       promotionCode: initialData?.promotionCode || "",
       promotionName: initialData?.promotionName || "",
@@ -134,7 +89,7 @@ export default function PromotionForm({
   const applicableTo = watch("applicableTo");
   const discountValue = watch("discountValue");
 
-  const handleFormSubmit = async (data: PromotionFormData) => {
+  const handleFormSubmit = async (data: CreatePromotionFormData) => {
     const submitData: CreatePromotionDto = {
       ...data,
       conditions: showConditionsBuilder ? conditions : undefined,
@@ -289,41 +244,23 @@ export default function PromotionForm({
 
       {/* Date Range */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Ngày bắt đầu <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input
-              type="date"
-              {...register("startDate")}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-          {errors.startDate && (
-            <p className="mt-1 text-sm text-red-600">
-              {errors.startDate.message}
-            </p>
-          )}
-        </div>
+        <FormDatePicker
+          name="startDate"
+          control={control}
+          label="Ngày bắt đầu"
+          placeholder="Chọn ngày bắt đầu"
+          required
+          error={errors.startDate?.message}
+        />
 
-        <div>
-          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Ngày kết thúc <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input
-              type="date"
-              {...register("endDate")}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-          {errors.endDate && (
-            <p className="mt-1 text-sm text-red-600">{errors.endDate.message}</p>
-          )}
-        </div>
+        <FormDatePicker
+          name="endDate"
+          control={control}
+          label="Ngày kết thúc"
+          placeholder="Chọn ngày kết thúc"
+          required
+          error={errors.endDate?.message}
+        />
       </div>
 
       {/* Is Recurring */}
@@ -554,24 +491,28 @@ export default function PromotionForm({
       </div>
 
       {/* Actions */}
-      <div className="flex gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
+      <div className="flex items-center justify-end gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
         {onCancel && (
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
+            size="sm"
             onClick={onCancel}
-            className="flex-1"
+            disabled={loading}
           >
+            <X className="mr-2 h-4 w-4" />
             Hủy
           </Button>
         )}
         <Button
           type="submit"
           variant="primary"
-          loading={loading}
-          className="flex-1"
+          size="sm"
+          disabled={loading}
+          isLoading={loading}
         >
-          {initialData ? "Cập nhật" : "Tạo khuyến mãi"}
+          <FileText className="mr-2 h-4 w-4" />
+          {loading ? "Đang lưu..." : initialData ? "Cập nhật chương trình" : "Tạo chương trình"}
         </Button>
       </div>
     </form>

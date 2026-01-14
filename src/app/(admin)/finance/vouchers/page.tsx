@@ -8,6 +8,7 @@ import {
   usePostPaymentVoucher,
   useDeletePaymentVoucher,
   useBulkPostPaymentVouchers,
+  useRefreshPaymentVouchers,
 } from "@/hooks/api";
 import type { VoucherType, VoucherPaymentMethod, ApiResponse, PaymentVoucher } from "@/types";
 import VoucherStatus, {
@@ -42,6 +43,7 @@ import {
   X,
   MoreVertical,
   Edit,
+  RefreshCw,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { format } from "date-fns";
@@ -117,6 +119,7 @@ export default function PaymentVouchersPage() {
   const postVoucher = usePostPaymentVoucher();
   const bulkPostVoucher = useBulkPostPaymentVouchers();
   const deleteVoucher = useDeletePaymentVoucher();
+  const refreshVouchers = useRefreshPaymentVouchers();
 
   const handleApprove = (id: number, voucherCode: string) => {
     setSelectedVoucher({ id, voucherCode });
@@ -354,6 +357,18 @@ export default function PaymentVouchersPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Refresh Button */}
+          <Button
+            variant="outline"
+            size="ssmm"
+            onClick={() => refreshVouchers.mutateAsync()}
+            isLoading={refreshVouchers.isPending}
+            title="Làm mới dữ liệu từ server"
+          >
+            <RefreshCw className="h-5 w-5" />
+            Làm Mới
+          </Button>
+
           {/* Standard Actions - Create & Export */}
           <Can permission="export_reports">
             <Button

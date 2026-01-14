@@ -359,3 +359,29 @@ export function useBulkPostPaymentVouchers() {
     },
   });
 }
+
+// Refresh cache
+export function useRefreshPaymentVouchers() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const response = await api.post<ApiResponse<{ message: string }>>(
+        "/payment-vouchers/refresh"
+      );
+      return response.data;
+    },
+    onSuccess: () => {
+      // Invalidate tất cả payment voucher queries
+      queryClient.invalidateQueries({ queryKey: paymentVoucherKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: paymentVoucherKeys.statistics() });
+      
+      toast.success("Làm mới dữ liệu thành công!");
+    },
+    onError: (error: any) => {
+      toast.error(
+        error?.error?.message || "Làm mới dữ liệu thất bại!"
+      );
+    },
+  });
+}

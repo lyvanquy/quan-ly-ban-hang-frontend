@@ -22,6 +22,8 @@ const Button: React.FC<ButtonProps> = ({
   type = "button",
   ...rest
 }) => {
+  // Filter out any non-standard button attributes that React doesn't recognize
+  const { loading, ...safeRest } = rest as any;
   // Size Classes
   const sizeClasses = {
     sss: "px-4 py-1 text-sm",
@@ -75,7 +77,7 @@ const Button: React.FC<ButtonProps> = ({
       }`}
       onClick={onClick}
       disabled={isDisabled}
-      {...rest}
+      {...safeRest}
     >
       {isLoading && (
         <svg

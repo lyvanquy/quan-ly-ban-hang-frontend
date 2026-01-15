@@ -205,7 +205,7 @@ export default function PaymentReceiptsPage() {
       "Mã phiếu": receipt.receiptCode,
       "Ngày thu": format(new Date(receipt.receiptDate), "dd/MM/yyyy"),
       "Loại phiếu": receiptTypeLabels[receipt.receiptType] || receipt.receiptType,
-      "Khách hàng": receipt.customer?.customerName || "—",
+      "Khách hàng": receipt.customerRef?.customerName || "—",
       "Số tiền": Number(receipt.amount || 0),
       "Hình thức": paymentMethodLabels[receipt.paymentMethod] || receipt.paymentMethod,
       "Ngân hàng": receipt.bankName || "—",

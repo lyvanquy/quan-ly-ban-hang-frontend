@@ -59,3 +59,6 @@ export * from "./notification.types";
 
 // Report Types
 export * from "./report.types";
+
+// Debt Reconciliation Types
+export * from "./debt-reconciliation.types";

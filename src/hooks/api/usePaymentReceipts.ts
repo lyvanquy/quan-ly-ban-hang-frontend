@@ -198,6 +198,31 @@ export function useDeletePaymentReceipt() {
   });
 }
 
+// Send Email Payment Receipt Mutation
+export function useSendEmailPaymentReceipt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: number }) => {
+      const response = await api.post<ApiResponse<PaymentReceipt>>(
+        `/payment-receipts/${id}/send-email`,
+        {}
+      );
+      return response.data;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: paymentReceiptKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: paymentReceiptKeys.detail(variables.id),
+      });
+      toast.success("Gửi biên lai điện tử thành công!");
+    },
+    onError: (error: any) => {
+      toast.error(error?.error?.message || "Gửi biên lai điện tử thất bại!");
+    },
+  });
+}
+
 // Bulk Delete Payment Receipts
 export function useBulkDeletePaymentReceipts() {
   const queryClient = useQueryClient();

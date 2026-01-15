@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Deliveries List Page
- * Danh sách giao hàng với filters và statistics
- */
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";

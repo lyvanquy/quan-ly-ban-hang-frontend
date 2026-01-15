@@ -1,15 +1,49 @@
 "use client";
 
+/**
+ * Reconciliation Form Component
+ * Form tạo đối chiếu công nợ
+ */
+
 import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { CreateDebtReconciliationDto, ReconciliationType } from "@/types/debt-reconciliation.types";
-import { createDebtSchema, CreateDebtForm } from "@/lib/validations/debt-reconciliation.schema";
-import { useCustomers } from "@/hooks/api/useCustomers"; // Giả định path hook
-import { useSuppliers } from "@/hooks/api/useSuppliers"; // Giả định path hook
-import Button from "@/components/ui/button/Button"; // Giả định path button
-import { Calendar, FileText, Users, AlertCircle } from "lucide-react";
+import { z } from "zod";
+import type {
+  CreateDebtReconciliationDto,
+  ReconciliationType,
+} from "@/types";
+import { useCustomers, useSuppliers } from "@/hooks/api";
+import Button from "@/components/ui/button/Button";
+import { Calendar, FileText, Users } from "lucide-react";
 import { format } from "date-fns";
+
+// Validation Schema
+const reconciliationSchema = z.object({
+  reconciliationType: z.enum(["monthly", "quarterly", "yearly"]),
+  period: z.string().min(1, "Vui lòng nhập kỳ đối chiếu"),
+  entityType: z.enum(["customer", "supplier"]),
+  customerId: z.number().optional(),
+  supplierId: z.number().optional(),
+  reconciliationDate: z.string().min(1, "Vui lòng chọn ngày đối chiếu"),
+  notes: z.string().optional(),
+}).refine(
+  (data) => {
+    if (data.entityType === "customer") {
+      return !!data.customerId;
+    }
+    if (data.entityType === "supplier") {
+      return !!data.supplierId;
+    }
+    return false;
+  },
+  {
+    message: "Vui lòng chọn khách hàng hoặc nhà cung cấp",
+    path: ["customerId"],
+  }
+);
+
+type ReconciliationFormData = z.infer<typeof reconciliationSchema>;
 
 interface ReconciliationFormProps {
   initialData?: Partial<CreateDebtReconciliationDto>;
@@ -24,23 +58,15 @@ export default function ReconciliationForm({
   onCancel,
   loading = false,
 }: ReconciliationFormProps) {
-  const [entityType, setEntityType] = useState<"customer" | "supplier">("customer");
+  const [entityType, setEntityType] = useState<"customer" | "supplier">(
+    initialData?.customerId ? "customer" : "supplier"
+  );
 
-  // Fetch danh sách (Thêm options để lấy tất cả hoặc phân trang lớn)
-  // Thêm 'as any' để tắt kiểm tra type tạm thời
-  const { data: customersResponse } = useCustomers({ status: "active", limit: 100 } as any);
-  const { data: suppliersResponse, isLoading: isLoadingSuppliers } = useSuppliers({ status: "active", limit: 100 });
+  const { data: customersData } = useCustomers({ status: "active" });
+  const { data: suppliersData } = useSuppliers({ status: "active" });
 
-  // ✅ FIX LỖI MAP: Kiểm tra kỹ cấu trúc trả về
-  // Nếu API trả về { data: [], meta: {} } thì lấy .data
-  // Nếu API trả về [] thì lấy trực tiếp
-  const customers = Array.isArray(customersResponse?.data)
-    ? customersResponse.data
-    : (Array.isArray(customersResponse) ? customersResponse : []);
-
-  const suppliers = Array.isArray(suppliersResponse?.data)
-    ? suppliersResponse.data
-    : (Array.isArray(suppliersResponse) ? suppliersResponse : []);
+  const customers = customersData?.data || [];
+  const suppliers = suppliersData?.data || [];
 
   const {
     register,
@@ -48,200 +74,247 @@ export default function ReconciliationForm({
     watch,
     setValue,
     formState: { errors },
-  } = useForm<CreateDebtForm>({
-    resolver: zodResolver(createDebtSchema),
+  } = useForm<ReconciliationFormData>({
+    resolver: zodResolver(reconciliationSchema),
     defaultValues: {
-      reconciliationType: (initialData?.reconciliationType as any) || "monthly",
-      period: initialData?.period || format(new Date(), "yyyyMM"),
+      reconciliationType: initialData?.reconciliationType || "monthly",
+      period: initialData?.period || "",
+      entityType: initialData?.customerId ? "customer" : "supplier",
       customerId: initialData?.customerId,
       supplierId: initialData?.supplierId,
-      // Format date string cho input type="date"
-      reconciliationDate: initialData?.reconciliationDate
-        ? new Date(initialData.reconciliationDate)
-        : new Date(),
+      reconciliationDate:
+        initialData?.reconciliationDate || format(new Date(), "yyyy-MM-dd"),
       notes: initialData?.notes || "",
     },
   });
 
   const reconciliationType = watch("reconciliationType");
+  const watchedEntityType = watch("entityType");
 
-  const handleEntityTypeChange = (type: "customer" | "supplier") => {
-    setEntityType(type);
-    if (type === "customer") {
+  useEffect(() => {
+    setEntityType(watchedEntityType);
+    // Clear opposite entity when switching
+    if (watchedEntityType === "customer") {
       setValue("supplierId", undefined);
     } else {
       setValue("customerId", undefined);
     }
-  };
+  }, [watchedEntityType, setValue]);
 
-  // ✅ FIX LỖI SUBMIT HANDLER
-  const handleFormSubmit = async (data: CreateDebtForm) => {
-    // data.reconciliationDate lúc này đã là Date object nhờ z.coerce.date() hoặc schema chuẩn
+  const handleFormSubmit = async (data: ReconciliationFormData) => {
     const submitData: CreateDebtReconciliationDto = {
-      reconciliationType: data.reconciliationType as ReconciliationType,
+      reconciliationType: data.reconciliationType,
       period: data.period,
-      customerId: entityType === "customer" ? data.customerId : undefined,
-      supplierId: entityType === "supplier" ? data.supplierId : undefined,
+      customerId: data.entityType === "customer" ? data.customerId : undefined,
+      supplierId: data.entityType === "supplier" ? data.supplierId : undefined,
       reconciliationDate: data.reconciliationDate,
-      notes: data.notes || undefined,
+      notes: data.notes,
     };
     await onSubmit(submitData);
   };
 
-  const getPeriodPlaceholder = (type: string) => {
+  // Helper để tạo period placeholder
+  const getPeriodPlaceholder = (type: ReconciliationType) => {
     switch (type) {
-      case "monthly": return "VD: 202501 (Tháng 01/2025)";
-      case "quarterly": return "VD: 2025Q1 (Quý 1/2025)";
-      case "yearly": return "VD: 2025 (Năm 2025)";
-      default: return "";
+      case "monthly":
+        return "VD: 202501 (Tháng 01/2025)";
+      case "quarterly":
+        return "VD: 2025Q1 (Quý 1/2025)";
+      case "yearly":
+        return "VD: 2025 (Năm 2025)";
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
-      {/* 1. Loại đối chiếu */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Loại kỳ <span className="text-red-500">*</span>
-          </label>
-          <select
-            {...register("reconciliationType")}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
-          >
-            <option value="monthly">Theo tháng</option>
-            <option value="quarterly">Theo quý</option>
-            <option value="yearly">Theo năm</option>
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Mã kỳ <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            {...register("period")}
-            placeholder={getPeriodPlaceholder(reconciliationType)}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
-          />
-          {errors.period && <p className="mt-1 text-xs text-red-500">{errors.period.message}</p>}
-        </div>
-      </div>
-
-      {/* 2. Đối tượng */}
+    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+      {/* Reconciliation Type */}
       <div>
         <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-          Đối tượng <span className="text-red-500">*</span>
+          Loại đối chiếu <span className="text-red-500">*</span>
         </label>
+        <select
+          {...register("reconciliationType")}
+          className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+        >
+          <option value="monthly">Theo tháng</option>
+          <option value="quarterly">Theo quý</option>
+          <option value="yearly">Theo năm</option>
+        </select>
+        {errors.reconciliationType && (
+          <p className="mt-1 text-sm text-red-600">
+            {errors.reconciliationType.message}
+          </p>
+        )}
+      </div>
 
-        <div className="mb-3 flex rounded-md bg-gray-100 p-1 dark:bg-gray-800">
-          <button
-            type="button"
-            onClick={() => handleEntityTypeChange("customer")}
-            className={`flex-1 rounded py-1.5 text-sm font-medium transition-all ${entityType === "customer"
-                ? "bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400"
-                : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-              }`}
+      {/* Period */}
+      <div>
+        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+          Kỳ đối chiếu <span className="text-red-500">*</span>
+        </label>
+        <input
+          type="text"
+          {...register("period")}
+          placeholder={getPeriodPlaceholder(reconciliationType)}
+          className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+        />
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          {reconciliationType === "monthly" && "Định dạng: YYYYMM (VD: 202501)"}
+          {reconciliationType === "quarterly" && "Định dạng: YYYYQX (VD: 2025Q1)"}
+          {reconciliationType === "yearly" && "Định dạng: YYYY (VD: 2025)"}
+        </p>
+        {errors.period && (
+          <p className="mt-1 text-sm text-red-600">{errors.period.message}</p>
+        )}
+      </div>
+
+      {/* Entity Type Selection */}
+      <div>
+        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+          Đối tượng đối chiếu <span className="text-red-500">*</span>
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label
+            className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition-colors ${
+              entityType === "customer"
+                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                : "border-gray-300 hover:border-gray-400 dark:border-gray-600"
+            }`}
           >
-            Khách hàng
-          </button>
-          <button
-            type="button"
-            onClick={() => handleEntityTypeChange("supplier")}
-            className={`flex-1 rounded py-1.5 text-sm font-medium transition-all ${entityType === "supplier"
-                ? "bg-white text-blue-600 shadow-sm dark:bg-gray-700 dark:text-blue-400"
-                : "text-gray-500 hover:text-gray-700 dark:text-gray-400"
-              }`}
+            <input
+              type="radio"
+              value="customer"
+              {...register("entityType")}
+              className="h-4 w-4 text-blue-600"
+            />
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              <span className="font-medium">Khách hàng</span>
+            </div>
+          </label>
+
+          <label
+            className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition-colors ${
+              entityType === "supplier"
+                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                : "border-gray-300 hover:border-gray-400 dark:border-gray-600"
+            }`}
           >
-            Nhà cung cấp
-          </button>
+            <input
+              type="radio"
+              value="supplier"
+              {...register("entityType")}
+              className="h-4 w-4 text-blue-600"
+            />
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              <span className="font-medium">Nhà cung cấp</span>
+            </div>
+          </label>
         </div>
+      </div>
 
-        {entityType === "customer" ? (
+      {/* Customer/Supplier Selector */}
+      {entityType === "customer" ? (
+        <div>
+          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Khách hàng <span className="text-red-500">*</span>
+          </label>
           <select
             {...register("customerId", { valueAsNumber: true })}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
-            disabled={loading}
+            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
-            <option value="">-- Chọn khách hàng --</option>
-            {/* ✅ Đã fix lỗi map ở đây */}
-            {customers.map((c: any) => (
-              <option key={c.id} value={c.id}>{c.customerName || c.customer_name}</option>
+            <option value="">Chọn khách hàng...</option>
+            {customers.map((customer: any) => (
+              <option key={customer.id} value={customer.id}>
+                {customer.customer_name} {customer.customer_code && `(${customer.customer_code})`}
+              </option>
             ))}
           </select>
-        ) : (
+          {errors.customerId && (
+            <p className="mt-1 text-sm text-red-600">{errors.customerId.message}</p>
+          )}
+        </div>
+      ) : (
+        <div>
+          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            Nhà cung cấp <span className="text-red-500">*</span>
+          </label>
           <select
             {...register("supplierId", { valueAsNumber: true })}
-            className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
-            disabled={isLoadingSuppliers}
+            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           >
-            <option value="">-- Chọn nhà cung cấp --</option>
-            {/* ✅ Đã fix lỗi map ở đây */}
-            {suppliers.map((s: any) => (
-              <option key={s.id} value={s.id}>{s.supplierName || s.supplier_name}</option>
+            <option value="">Chọn nhà cung cấp...</option>
+            {suppliers.map((supplier: any) => (
+              <option key={supplier.id} value={supplier.id}>
+                {supplier.supplier_name}
+              </option>
             ))}
           </select>
-        )}
+          {errors.supplierId && (
+            <p className="mt-1 text-sm text-red-600">{errors.supplierId.message}</p>
+          )}
+        </div>
+      )}
 
-        {errors.customerId && <p className="mt-1 text-xs text-red-500">{errors.customerId.message}</p>}
-        {errors.supplierId && <p className="mt-1 text-xs text-red-500">{errors.supplierId.message}</p>}
-      </div>
-
-      {/* 3. Ngày chốt số liệu */}
+      {/* Reconciliation Date */}
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-          Ngày chốt số liệu <span className="text-red-500">*</span>
+        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+          Ngày đối chiếu <span className="text-red-500">*</span>
         </label>
         <div className="relative">
-          <Calendar className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+          <Calendar className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
           <input
             type="date"
-            {...register("reconciliationDate", { valueAsDate: true })}
-            className="w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
-          // React Hook Form sẽ tự xử lý value cho date input khi dùng valueAsDate
+            {...register("reconciliationDate")}
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
         </div>
-        {errors.reconciliationDate && <p className="mt-1 text-xs text-red-500">{errors.reconciliationDate.message}</p>}
+        {errors.reconciliationDate && (
+          <p className="mt-1 text-sm text-red-600">
+            {errors.reconciliationDate.message}
+          </p>
+        )}
       </div>
 
-      {/* 4. Ghi chú */}
+      {/* Notes */}
       <div>
-        <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">Ghi chú</label>
+        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+          Ghi chú
+        </label>
         <div className="relative">
-          <FileText className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+          <FileText className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
           <textarea
             {...register("notes")}
             rows={3}
-            placeholder="Ghi chú nội bộ..."
-            className="w-full rounded-md border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-800"
+            placeholder="Ghi chú thêm (tùy chọn)..."
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
           />
         </div>
       </div>
 
-      {/* Info Alert */}
-      <div className="rounded-md bg-blue-50 p-3 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-300">
-        <div className="flex gap-2">
-          <AlertCircle className="h-5 w-5 flex-shrink-0" />
-          <div>
-            <p className="font-medium">Hệ thống tự động tính toán:</p>
-            <ul className="ml-4 mt-1 list-disc text-xs opacity-90">
-              <li>Nợ đầu kỳ & Cuối kỳ</li>
-              <li>Tổng phát sinh mua hàng & thanh toán</li>
-            </ul>
-          </div>
-        </div>
+      {/* Info Box */}
+      <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
+        <h4 className="font-medium text-blue-900 dark:text-blue-300">
+          Thông tin tự động
+        </h4>
+        <ul className="mt-2 space-y-1 text-sm text-blue-800 dark:text-blue-400">
+          <li>• Số dư đầu kỳ sẽ được tự động tính toán từ hệ thống</li>
+          <li>• Tổng phát sinh (transactions_amount) tự động tính từ đơn hàng/phiếu nhập</li>
+          <li>• Tổng thanh toán (payment_amount) tự động tính từ phiếu thu/chi</li>
+          <li>• Số dư cuối kỳ = Số dư đầu + Phát sinh - Thanh toán</li>
+        </ul>
       </div>
 
-      {/* Buttons */}
-      <div className="flex justify-end gap-3 border-t pt-4 dark:border-gray-700">
+      {/* Actions */}
+      <div className="flex gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
-            Hủy bỏ
+          <Button type="button" variant="ghost" onClick={onCancel} className="flex-1">
+            Hủy
           </Button>
         )}
-        <Button type="submit" isLoading={loading}>
-          {initialData ? "Cập nhật" : "Tạo đối chiếu"}
+        <Button type="submit" variant="primary" loading={loading} className="flex-1">
+          Tạo đối chiếu
         </Button>
       </div>
     </form>

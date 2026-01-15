@@ -14,7 +14,7 @@ export interface PaymentReceipt extends BaseEntity {
   receiptCode: string;
   receiptType: ReceiptType;
   customerId: number;
-  customer?: Customer;
+  customerRef?: Customer;
   orderId: number;
   order?: SalesOrder;
   amount: number;
@@ -163,83 +163,3 @@ export interface CashFund extends BaseEntity {
 // DEBT RECONCILIATION (Đối chiếu công nợ)
 // =====================================================
 
-export type ReconciliationType = "monthly" | "quarterly" | "yearly";
-export type ReconciliationStatus = "pending" | "confirmed" | "disputed";
-
-export interface DebtReconciliation extends BaseEntity {
-  reconciliationCode: string;
-  reconciliationType: ReconciliationType;
-  period: string; // YYYYMM, YYYYQX, YYYY
-  customerId?: number;
-  customer?: Customer;
-  supplierId?: number;
-  supplier?: any; // Supplier type
-  openingBalance: number;
-  transactionsAmount: number;
-  paymentAmount: number;
-  closingBalance: number;
-  discrepancyAmount: number;
-  discrepancyReason?: string;
-  status: ReconciliationStatus;
-  reconciliationDate: string;
-  confirmedByName?: string;
-  confirmedByEmail?: string;
-  confirmedAt?: string;
-  attachmentUrl?: string;
-  notes?: string;
-  approvedBy?: number;
-  approver?: User;
-  approvedAt?: string;
-  createdBy: number;
-  creator?: User;
-}
-
-// Create Debt Reconciliation DTO
-export interface CreateDebtReconciliationDto {
-  reconciliationType: ReconciliationType;
-  period: string;
-  customerId?: number;
-  supplierId?: number;
-  reconciliationDate: string;
-  notes?: string;
-}
-
-// Update Debt Reconciliation DTO
-export interface UpdateDebtReconciliationDto {
-  discrepancyReason?: string;
-  notes?: string;
-}
-
-// Confirm Reconciliation DTO
-export interface ConfirmReconciliationDto {
-  confirmedByName: string;
-  confirmedByEmail: string;
-  notes?: string;
-}
-
-// Dispute Reconciliation DTO
-export interface DisputeReconciliationDto {
-  discrepancyReason: string;
-  notes?: string;
-}
-
-// Debt Reconciliation Filters
-export interface DebtReconciliationFilters {
-  reconciliationType?: ReconciliationType | ReconciliationType[];
-  customerId?: number;
-  supplierId?: number;
-  status?: ReconciliationStatus | ReconciliationStatus[];
-  period?: string;
-  fromDate?: string;
-  toDate?: string;
-  search?: string;
-}
-
-// Debt Reconciliation Statistics
-export interface DebtReconciliationStatistics {
-  totalReconciliations: number;
-  pendingReconciliations: number;
-  confirmedReconciliations: number;
-  disputedReconciliations: number;
-  totalDiscrepancy: number;
-}

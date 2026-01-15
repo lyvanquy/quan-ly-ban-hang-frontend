@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useSalesOrders, useDeleteSalesOrder, useRefreshSalesOrders, useCustomers, useApproveSalesOrder, useCreateDelivery, useCancelSalesOrder } from "@/hooks/api";
+import { useSalesOrders, useDeleteSalesOrder, useRefreshSalesOrders, useCustomers, useApproveSalesOrder, useCreateDelivery, useCancelSalesOrder, useProcessPayment } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Button from "@/components/ui/button/Button";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
@@ -15,6 +15,7 @@ import type {
   PaymentStatus,
   SalesChannel,
   CreateDeliveryDto,
+  PaymentMethod,
 } from "@/types";
 import {
   Plus,
@@ -80,6 +81,7 @@ export default function SalesOrdersPage() {
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
   
   // Delivery form state
   const [deliveryForm, setDeliveryForm] = useState({
@@ -87,6 +89,13 @@ export default function SalesOrdersPage() {
     deliveryDate: new Date().toISOString().split('T')[0],
     deliveryCost: 0,
     codAmount: 0,
+    notes: "",
+  });
+
+  // Payment form state
+  const [paymentForm, setPaymentForm] = useState({
+    amount: 0,
+    paymentMethod: "cash" as PaymentMethod,
     notes: "",
   });
 
@@ -114,6 +123,7 @@ export default function SalesOrdersPage() {
   const refreshOrders = useRefreshSalesOrders();
   const approveOrder = useApproveSalesOrder();
   const createDelivery = useCreateDelivery();
+  const processPayment = useProcessPayment();
 
   // Fetch warehouses and users
   const { data: warehousesData, isLoading: warehousesLoading } = useWarehouses({
@@ -254,10 +264,46 @@ export default function SalesOrdersPage() {
     }
   };
 
-  // Handle Collect Payment (sẽ thêm mutation sau)
-  const handleCollectPayment = (id: number) => {
-    toast.success("Chức năng thu tiền đang được phát triển");
+  // Handle Collect Payment
+  const handleCollectPayment = (id: number, order: SalesOrder) => {
+    setSelectedOrder({ id, orderCode: order.orderCode });
+    // Set default amount = remaining balance
+    const remainingAmount = Number(order.totalAmount) - Number(order.paidAmount);
+    setPaymentForm({
+      amount: remainingAmount,
+      paymentMethod: "cash",
+      notes: "",
+    });
+    setShowPaymentModal(true);
     setOpenDropdownId(null);
+  };
+
+  const handleConfirmPayment = async () => {
+    if (!selectedOrder || paymentForm.amount <= 0) {
+      toast.error("Vui lòng nhập số tiền cần thu");
+      return;
+    }
+
+    try {
+      await processPayment.mutateAsync({
+        id: selectedOrder.id,
+        data: {
+          paidAmount: paymentForm.amount,
+          paymentMethod: paymentForm.paymentMethod,
+          notes: paymentForm.notes,
+        },
+      });
+
+      setShowPaymentModal(false);
+      setSelectedOrder(null);
+      setPaymentForm({
+        amount: 0,
+        paymentMethod: "cash",
+        notes: "",
+      });
+    } catch (error) {
+      console.error("Error processing payment:", error);
+    }
   };
 
   // Reset Filters
@@ -991,7 +1037,7 @@ export default function SalesOrdersPage() {
                           {(order.paymentStatus === "unpaid" || order.paymentStatus === "partial") && (
                             <Can permission="process_payment">
                               <DropdownItem
-                                onClick={() => handleCollectPayment(order.id)}
+                                onClick={() => handleCollectPayment(order.id, order)}
                                 className="text-emerald-600! hover:bg-emerald-50! dark:text-emerald-400! dark:hover:bg-emerald-900/20!"
                               >
                                 <div className="flex items-center gap-2">
@@ -1087,8 +1133,8 @@ export default function SalesOrdersPage() {
 
       {/* Create Delivery Modal */}
       {showDeliveryModal && selectedOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 dark:bg-opacity-70">
-          <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 shadow-lg dark:border-gray-700 dark:bg-gray-800 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-gray-900 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
               Tạo phiếu giao hàng: {selectedOrder.orderCode}
             </h3>
@@ -1196,6 +1242,102 @@ export default function SalesOrdersPage() {
                 isLoading={createDelivery.isPending}
               >
                 Xác nhận & Xuất kho
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payment Collection Modal */}
+      {showPaymentModal && selectedOrder && (
+        <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-gray-900 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+              Thu tiền - {selectedOrder.orderCode}
+            </h3>
+
+            <div className="space-y-4">
+              {/* Remaining Amount (Read-only) */}
+              <div className="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
+                <p className="text-xs font-medium text-blue-600 dark:text-blue-400 mb-1">
+                  Số tiền còn nợ
+                </p>
+                <p className="text-2xl font-bold text-blue-700 dark:text-blue-300">
+                  {formatCurrency((orders?.find((o) => o.id === selectedOrder.id)?.totalAmount || 0) - (orders?.find((o) => o.id === selectedOrder.id)?.paidAmount || 0))}
+                </p>
+              </div>
+
+              {/* Amount */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Số tiền cần thu <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type="number"
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, amount: Number(e.target.value) })}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+                  />
+                  <span className="absolute right-3 top-2.5 text-sm text-gray-500 dark:text-gray-400">VND</span>
+                </div>
+              </div>
+
+              {/* Payment Method */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Phương thức thanh toán <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={paymentForm.paymentMethod}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value as PaymentMethod })}
+                  className="block w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                >
+                  <option value="cash">Tiền mặt</option>
+                  <option value="transfer">Chuyển khoản</option>
+                  <option value="card">Thẻ</option>
+                </select>
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Ghi chú (Tuỳ chọn)
+                </label>
+                <textarea
+                  value={paymentForm.notes}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+                  placeholder="Ví dụ: Khách trả nợ đợt 1, hoàn tiền khuyến mãi..."
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-500"
+                  rows={3}
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 flex gap-3 justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setShowPaymentModal(false);
+                  setSelectedOrder(null);
+                  setPaymentForm({
+                    amount: 0,
+                    paymentMethod: "cash",
+                    notes: "",
+                  });
+                }}
+              >
+                Hủy
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleConfirmPayment}
+                disabled={processPayment.isPending || paymentForm.amount <= 0}
+                isLoading={processPayment.isPending}
+              >
+                Xác nhận & Lưu
               </Button>
             </div>
           </div>

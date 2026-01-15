@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
-import type { PurchaseOrder, ApiResponse, PaginationParams } from "@/types";
+import type { PurchaseOrder, ApiResponse, PaginationParams, POCard } from "@/types";
 import { toast } from "react-hot-toast";
 import { type UpdatePurchaseOrderFormData, 
          type CreatePurchaseOrderFormData, 
@@ -22,7 +22,7 @@ export function usePurchaseOrders(params?: PurchaseOrderFilters & PaginationPara
   return useQuery({
     queryKey: purchaseOrderKeys.list(params),
     queryFn: async () => {
-      const response = await api.get<ApiResponse<PurchaseOrder[]>>(
+      const response = await api.get<ApiResponse<PurchaseOrder[]> & { cards: POCard }>(
         "/purchase-orders",
         { params }
       );

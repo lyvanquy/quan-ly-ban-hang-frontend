@@ -4,11 +4,9 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useCreateSupplier } from "@/hooks/api";
 import Button from "@/components/ui/button/Button";
-import { ArrowLeft } from "lucide-react";
-import { toast } from "react-hot-toast";
+import { ArrowLeft, Plus, Save } from "lucide-react";
 import { supplierSchema, type SupplierFormData } from "@/lib/validations/supplier.schema";
 
 export default function CreateSupplierPage() {
@@ -34,10 +32,8 @@ export default function CreateSupplierPage() {
     };
     try {
       const result = await createSupplier.mutateAsync(cleanedData);
-      console.log(result);
       router.push(`/suppliers`);
     } catch (error) {
-      console.error("Submit error:", error);
     }
   };
 
@@ -53,7 +49,7 @@ export default function CreateSupplierPage() {
             Thêm nhà cung cấp mới vào hệ thống
           </p>
         </div>
-        <Button variant="outline" size="ssm" onClick={() => router.push("/suppliers")}>
+        <Button variant="outline" size="ssmm" onClick={() => router.push("/suppliers")}>
           <ArrowLeft className="h-5 w-5" />
           Quay lại
         </Button>
@@ -273,16 +269,17 @@ export default function CreateSupplierPage() {
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3">
-          <Link
-            href="/suppliers"
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          <Button
+            onClick={() => router.push('/suppliers')}
+            variant="outline"
+            size="sm"
           >
             Hủy
-          </Link>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+            size="sm"
           >
             {isSubmitting ? (
               <>
@@ -291,23 +288,11 @@ export default function CreateSupplierPage() {
               </>
             ) : (
               <>
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+                <Save className="h-5 w-5" />
                 Tạo nhà cung cấp
               </>
             )}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

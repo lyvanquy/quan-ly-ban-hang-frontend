@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Debt Reconciliation Detail Page
- * Chi tiết đối chiếu công nợ
- */
-
 import React, { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -20,7 +15,7 @@ import ReconciliationStatus, {
   EntityTypeBadge,
 } from "@/components/finance/ReconciliationStatus";
 import Button from "@/components/ui/button/Button";
-import Modal from "@/components/ui/modal/Modal";
+import { Modal } from "@/components/ui/modal";
 import { Can } from "@/components/auth/Can";
 import {
   ArrowLeft,
@@ -245,7 +240,7 @@ export default function ReconciliationDetailPage() {
               <div className="mt-1 flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-gray-400" />
                 <span className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {reconciliation.customer?.customer_name ||
+                  {reconciliation.customer?.customerName ||
                     reconciliation.supplier?.supplier_name ||
                     "N/A"}
                 </span>
@@ -259,7 +254,7 @@ export default function ReconciliationDetailPage() {
               <div className="mt-1 flex items-center gap-2">
                 <User className="h-4 w-4 text-gray-400" />
                 <span className="text-gray-900 dark:text-white">
-                  {reconciliation.creator?.full_name || "N/A"}
+                  {reconciliation.creator?.fullName || "N/A"}
                 </span>
               </div>
             </div>

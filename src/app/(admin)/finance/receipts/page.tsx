@@ -1,169 +1,308 @@
 "use client";
 
-/**
- * Payment Receipts List Page
- * Danh sách phiếu thu với filters và statistics
- */
-
-import React, { useState, useMemo } from "react";
-import Link from "next/link";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   usePaymentReceipts,
-  usePaymentReceiptStatistics,
   useApprovePaymentReceipt,
+  usePostPaymentReceipt,
   useDeletePaymentReceipt,
-  usePrintReceipt,
-  useExportReceipts,
+  useRefreshPaymentReceipts,
 } from "@/hooks/api";
-import { Can } from "@/components/auth";
-import Button from "@/components/ui/button/Button";
-import ReceiptStatus, {
-  ReceiptTypeBadge,
-  PaymentMethodBadge,
-} from "@/components/finance/ReceiptStatus";
-import {
+import type {
   ApiResponse,
   PaymentReceipt,
   ReceiptType,
   ReceiptPaymentMethod,
 } from "@/types";
+import ReceiptStatus, {
+  ReceiptTypeBadge,
+  PaymentMethodBadge,
+} from "@/components/finance/ReceiptStatus";
+import Button from "@/components/ui/button/Button";
+import PendingBubble from "@/components/ui/PendingBubble";
+import { Can } from "@/components/auth/Can";
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Plus,
-  Eye,
-  CheckCircle,
-  Trash2,
-  Printer,
   Download,
   DollarSign,
   TrendingUp,
-  CreditCard,
-  FileText,
-  Search,
-  Filter,
+  CheckCircle,
+  Clock,
+  Printer,
+  Trash2,
+  EyeIcon,
+  RotateCcw,
+  FileCheck,
   X,
-  Calendar,
+  MoreVertical,
+  Edit,
+  RefreshCw,
 } from "lucide-react";
-import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
+import { format } from "date-fns";
+import { SimpleDatePicker } from "@/components/form/SimpleDatePicker";
+import { FinancialCard } from "@/components/ui/card/StatCards";
+import { SearchBar } from "@/components/ui/SearchBar";
+import Pagination from "@/components/tables/Pagination";
+import { useDebounce } from "@/hooks";
+import * as XLSX from "xlsx";
 
 export default function PaymentReceiptsPage() {
+  const router = useRouter();
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
   const [searchTerm, setSearchTerm] = useState("");
-  const [receiptTypeFilter, setReceiptTypeFilter] = useState<ReceiptType | "all">(
-    "all"
-  );
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState<
-    ReceiptPaymentMethod | "all"
-  >("all");
+  const debouncedSearch = useDebounce(searchTerm, 400);
+  const [receiptTypeFilter, setReceiptTypeFilter] = useState<ReceiptType | "all">("all");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<ReceiptPaymentMethod | "all">("all");
+  const [approvalStatusFilter, setApprovalStatusFilter] = useState<"all" | "approved" | "pending">("all");
+  const [postedStatusFilter, setPostedStatusFilter] = useState<"all" | "posted" | "draft">("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
-  // Fetch Data
-  const { data, isLoading, error } = usePaymentReceipts({
-    receiptType: receiptTypeFilter !== "all" ? receiptTypeFilter : undefined,
-    paymentMethod: paymentMethodFilter !== "all" ? paymentMethodFilter : undefined,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
+  const [selectedReceipts, setSelectedReceipts] = useState<number[]>([]);
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showApproveDialog, setShowApproveDialog] = useState(false);
+  const [showPostDialog, setShowPostDialog] = useState(false);
+  const [selectedReceipt, setSelectedReceipt] = useState<{ id: number; receiptCode: string } | null>(null);
+
+  // Fetch receipts
+  const { data: receiptWrapper, isLoading } = usePaymentReceipts({
+    page,
+    limit,
+    sortBy: "approvedAt",
+    sortOrder: "asc",
+    ...(debouncedSearch && { search: debouncedSearch }),
+    ...(receiptTypeFilter !== "all" && { receiptType: receiptTypeFilter }),
+    ...(paymentMethodFilter !== "all" && { paymentMethod: paymentMethodFilter }),
+    ...(approvalStatusFilter !== "all" && { approvalStatus: approvalStatusFilter }),
+    ...(postedStatusFilter !== "all" && { postedStatus: postedStatusFilter }),
+    ...(fromDate && { fromDate: fromDate }),
+    ...(toDate && { toDate: toDate }),
   });
-  const response = data as unknown as ApiResponse<PaymentReceipt[]>;
 
-  const { data: statsData } = usePaymentReceiptStatistics({
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-  });
-  const statistics = statsData?.data;
+  const data = receiptWrapper as unknown as ApiResponse<PaymentReceipt[]> & { statistics: any };
+  const receipts = data?.data;
+  const statistics = data?.statistics;
+  const paginationMeta = data?.meta;
 
-  // Mutations
-  const approveReceipt = useApprovePaymentReceipt();
-  const deleteReceipt = useDeletePaymentReceipt();
-  const printReceipt = usePrintReceipt();
-  const exportReceipts = useExportReceipts();
-
-  // Filter receipts by search
-  const receipts = useMemo(() => {
-    if (!response?.data) return [];
-
-    return response.data.filter((receipt) => {
-      const matchesSearch =
-        (receipt.receiptCode?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        ) ||
-        (receipt.customer?.customerName?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        ) ||
-        (receipt.order?.orderCode?.toLowerCase() || "").includes(
-          searchTerm.toLowerCase()
-        );
-
-      return matchesSearch;
-    });
-  }, [response?.data, searchTerm]);
-
-  // Handle Approve
-  const handleApprove = async (id: number, receiptCode: string) => {
-    if (
-      !window.confirm(
-        `Phê duyệt phiếu thu "${receiptCode}"?\n\nCông nợ khách hàng sẽ được cập nhật tự động.`
-      )
-    ) {
-      return;
-    }
-
-    await approveReceipt.mutateAsync({ id });
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
   };
 
-  // Handle Delete
-  const handleDelete = async (id: number, receiptCode: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa phiếu thu "${receiptCode}"?`)) {
-      return;
-    }
-
-    await deleteReceipt.mutateAsync(id);
-  };
-
-  // Handle Print
-  const handlePrint = async (id: number) => {
-    await printReceipt.mutateAsync(id);
-  };
-
-  // Handle Export
-  const handleExport = async () => {
-    await exportReceipts.mutateAsync({
-      receiptType: receiptTypeFilter !== "all" ? receiptTypeFilter : undefined,
-      paymentMethod:
-        paymentMethodFilter !== "all" ? paymentMethodFilter : undefined,
-      fromDate: fromDate || undefined,
-      toDate: toDate || undefined,
-    });
-  };
-
-  // Reset Filters
   const handleResetFilters = () => {
     setSearchTerm("");
     setReceiptTypeFilter("all");
     setPaymentMethodFilter("all");
+    setApprovalStatusFilter("all");
+    setPostedStatusFilter("all");
     setFromDate("");
     setToDate("");
+    setPage(1);
   };
 
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, receiptTypeFilter, paymentMethodFilter, approvalStatusFilter, postedStatusFilter, fromDate, toDate]);
+
+  const approveReceipt = useApprovePaymentReceipt();
+  const postReceipt = usePostPaymentReceipt();
+  const deleteReceipt = useDeletePaymentReceipt();
+  const refreshReceipts = useRefreshPaymentReceipts();
+
+  const handleApprove = (id: number, receiptCode: string) => {
+    setSelectedReceipt({ id, receiptCode });
+    setShowApproveDialog(true);
+    setOpenDropdownId(null);
+  };
+
+  const handlePost = (id: number, receiptCode: string) => {
+    setSelectedReceipt({ id, receiptCode });
+    setShowPostDialog(true);
+    setOpenDropdownId(null);
+  };
+
+  const handleConfirmApprove = async (notes?: string) => {
+    if (selectedReceipt) {
+      await approveReceipt.mutateAsync({
+        id: selectedReceipt.id,
+        data: notes ? { notes } : undefined,
+      });
+      setShowApproveDialog(false);
+      setSelectedReceipt(null);
+    }
+  };
+
+  const handleConfirmPost = async (notes?: string) => {
+    if (selectedReceipt) {
+      await postReceipt.mutateAsync({
+        id: selectedReceipt.id,
+        data: notes ? { notes } : undefined,
+      });
+      setShowPostDialog(false);
+      setSelectedReceipt(null);
+    }
+  };
+
+  const handleDelete = (id: number, receiptCode: string) => {
+    setSelectedReceipt({ id, receiptCode });
+    setShowDeleteDialog(true);
+    setOpenDropdownId(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (selectedReceipt) {
+      await deleteReceipt.mutateAsync(selectedReceipt.id);
+      setShowDeleteDialog(false);
+      setSelectedReceipt(null);
+    }
+  };
+
+  const handlePrint = (id: number) => {
+    window.open(`/finance/receipts/${id}/print`, "_blank");
+    setOpenDropdownId(null);
+  };
+
+  const handleExport = () => {
+    if (!receipts || receipts.length === 0) {
+      alert("Không có dữ liệu phiếu thu để xuất!");
+      return;
+    }
+
+    const receiptTypeLabels: Record<ReceiptType, string> = {
+      sales: "Thu tiền hàng",
+      debt_collection: "Thu công nợ",
+      refund: "Hoàn tiền",
+      other: "Khác",
+    };
+
+    const paymentMethodLabels: Record<ReceiptPaymentMethod, string> = {
+      cash: "Tiền mặt",
+      transfer: "Chuyển khoản",
+      card: "Thẻ",
+    };
+
+    const receiptStatusLabels = (receipt: any): string => {
+      if (receipt.isPosted) return "Đã ghi sổ";
+      if (receipt.approvedBy) return "Đã duyệt";
+      return "Chờ duyệt";
+    };
+
+    const exportData = receipts.map((receipt) => ({
+      "Mã phiếu": receipt.receiptCode,
+      "Ngày thu": format(new Date(receipt.receiptDate), "dd/MM/yyyy"),
+      "Loại phiếu": receiptTypeLabels[receipt.receiptType] || receipt.receiptType,
+      "Khách hàng": receipt.customerRef?.customerName || "—",
+      "Số tiền": Number(receipt.amount || 0),
+      "Hình thức": paymentMethodLabels[receipt.paymentMethod] || receipt.paymentMethod,
+      "Ngân hàng": receipt.bankName || "—",
+      "Trạng thái": receiptStatusLabels(receipt),
+      "Người lập": receipt.creator?.fullName || "—",
+      "Người duyệt": receipt.approver?.fullName || "—",
+      "Ghi chú": receipt.notes || "—",
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+
+    const columnWidths = [
+      { wch: 15 }, // Mã phiếu
+      { wch: 12 }, // Ngày thu
+      { wch: 15 }, // Loại phiếu
+      { wch: 25 }, // Khách hàng
+      { wch: 15 }, // Số tiền
+      { wch: 15 }, // Hình thức
+      { wch: 20 }, // Ngân hàng
+      { wch: 12 }, // Trạng thái
+      { wch: 20 }, // Người lập
+      { wch: 20 }, // Người duyệt
+      { wch: 30 }, // Ghi chú
+    ];
+    worksheet["!cols"] = columnWidths;
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Phiếu thu");
+
+    const fileName = `phieu_thu_${new Date().toISOString().split("T")[0]}.xlsx`;
+    XLSX.writeFile(workbook, fileName);
+  };
+
+  // Date range presets
+  const setDateRangePreset = (preset: string) => {
+    const now = new Date();
+    let from = new Date();
+    let to = new Date();
+
+    switch (preset) {
+      case "today":
+        from = new Date(now);
+        to = new Date(now);
+        break;
+      case "this_week":
+        from = new Date(now);
+        from.setDate(now.getDate() - now.getDay());
+        to = new Date(now);
+        break;
+      case "this_month":
+        from = new Date(now.getFullYear(), now.getMonth(), 1);
+        to = new Date(now);
+        break;
+      case "last_month":
+        from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        to = new Date(now.getFullYear(), now.getMonth(), 0);
+        break;
+      case "this_quarter":
+        const quarter = Math.floor(now.getMonth() / 3);
+        from = new Date(now.getFullYear(), quarter * 3, 1);
+        to = new Date(now);
+        break;
+    }
+
+    setFromDate(from.toISOString().split('T')[0]);
+    setToDate(to.toISOString().split('T')[0]);
+  };
+
+  const toggleSelectReceipt = (id: number) => {
+    const receipt = receipts?.find((r: any) => r.id === id);
+    // Only allow selecting if approved (approvedAt exists) and not posted (isPosted is false)
+    if (receipt && receipt.approvedAt && !receipt.isPosted) {
+      setSelectedReceipts((prev) =>
+        prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
+      );
+    }
+  };
+
+  const toggleSelectAll = () => {
+    // Only select receipts that are approved but not posted
+    const eligibleReceipts = receipts?.filter((r: any) => r.approvedAt && !r.isPosted).map((r: any) => r.id) || [];
+    if (selectedReceipts.length === eligibleReceipts.length && eligibleReceipts.length > 0) {
+      setSelectedReceipts([]);
+    } else {
+      setSelectedReceipts(eligibleReceipts);
+    }
+  };
+
+  // Check if has active filters
   const hasActiveFilters =
-    searchTerm ||
+    searchTerm !== "" ||
     receiptTypeFilter !== "all" ||
     paymentMethodFilter !== "all" ||
-    fromDate ||
-    toDate;
-
-  if (error) {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/20">
-        <h3 className="font-semibold text-red-900 dark:text-red-300">
-          Lỗi khi tải danh sách phiếu thu
-        </h3>
-        <p className="mt-1 text-sm text-red-800 dark:text-red-400">
-          {(error as any)?.message || "Đã có lỗi xảy ra"}
-        </p>
-      </div>
-    );
-  }
+    approvalStatusFilter !== "all" ||
+    postedStatusFilter !== "all" ||
+    fromDate !== "" ||
+    toDate !== "";
 
   return (
     <div className="space-y-6">
@@ -174,145 +313,105 @@ export default function PaymentReceiptsPage() {
             Phiếu Thu
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Quản lý thu tiền từ khách hàng
+            {selectedReceipts.length > 0
+              ? `Đã chọn ${selectedReceipts.length} phiếu`
+              : "Quản lý phiếu thu từ khách hàng"}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Can permission="finance.export">
+        <div className="flex items-center gap-3">
+          {/* Refresh Button */}
+          <Button
+            variant="outline"
+            size="ssmm"
+            onClick={() => refreshReceipts.mutateAsync()}
+            isLoading={refreshReceipts.isPending}
+            title="Làm mới dữ liệu từ server"
+          >
+            <RefreshCw className="h-5 w-5" />
+            Làm Mới
+          </Button>
+
+          {/* Standard Actions - Create & Export */}
+          <Can permission="export_reports">
             <Button
               variant="outline"
-              icon={Download}
+              size="ssmm"
               onClick={handleExport}
-              loading={exportReceipts.isPending}
             >
-              Export Excel
+              <Download className="h-5 w-5" />
+              Xuất Excel
             </Button>
           </Can>
-
-          <Can permission="finance.create">
-            <Link href="/finance/receipts/create">
-              <Button variant="primary" icon={Plus}>
-                Tạo Phiếu Thu
-              </Button>
-            </Link>
+          <Can permission="create_payment_receipt">
+            <Button
+              variant="primary"
+              size="ssmm"
+              onClick={() => router.push("/finance/receipts/create")}
+            >
+              <Plus className="h-5 w-5" />
+              Lập Phiếu Thu
+            </Button>
           </Can>
         </div>
       </div>
 
       {/* Statistics Cards */}
-      {statistics && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Total Amount */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tổng thu
-                </p>
-                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatCurrency(statistics.totalAmount)}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  {statistics.totalReceipts} phiếu
-                </p>
-              </div>
-              <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-                <TrendingUp className="h-6 w-6 text-green-600 dark:text-green-400" />
-              </div>
-            </div>
-          </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <FinancialCard
+          title="Tổng Thực Thu"
+          value={formatCurrency(statistics?.totalAmount || 0)}
+          icon={TrendingUp}
+          color="green"
+          description={`${statistics?.totalReceipts || 0} phiếu`}
+          isLoading={!statistics}
+          onClick={() => setPostedStatusFilter("all")}
+        />
+        <FinancialCard
+          title="Tiền Mặt"
+          value={formatCurrency(statistics?.cashAmount || 0)}
+          icon={DollarSign}
+          color="purple"
+          description="Đã ghi sổ"
+          isLoading={!statistics}
+          onClick={() => {
+            setPaymentMethodFilter("cash");
+            setPostedStatusFilter("posted");
+          }}
+        />
+        <FinancialCard
+          title="Ngân Hàng"
+          value={formatCurrency(statistics?.transferAmount || 0)}
+          icon={DollarSign}
+          color="blue"
+          description="Đã ghi sổ"
+          isLoading={!statistics}
+          onClick={() => {
+            setPaymentMethodFilter("transfer");
+            setPostedStatusFilter("posted");
+          }}
+        />
+        <FinancialCard
+          title="Cần Xử Lý"
+          value={formatCurrency(statistics?.unpostedAmount || 0)}
+          icon={Clock}
+          color="orange"
+          description="Chưa ghi sổ"
+          isLoading={!statistics}
+          onClick={() => setPostedStatusFilter("draft")}
+        />
+      </div>
 
-          {/* Cash */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tiền mặt
-                </p>
-                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatCurrency(statistics.cashAmount)}
-                </p>
-              </div>
-              <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900/30">
-                <DollarSign className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Transfer */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Chuyển khoản
-                </p>
-                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  {formatCurrency(statistics.transferAmount)}
-                </p>
-              </div>
-              <div className="rounded-full bg-purple-100 p-3 dark:bg-purple-900/30">
-                <CreditCard className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-              </div>
-            </div>
-          </div>
-
-          {/* Approved */}
-          <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Đã duyệt
-                </p>
-                <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  {statistics.approvedReceipts}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  {statistics.pendingReceipts} chờ duyệt
-                </p>
-              </div>
-              <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-                <CheckCircle className="h-6 w-6 text-green-600 dark:text-green-400" />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Search Bar */}
+      <SearchBar
+        value={searchTerm}
+        onChange={setSearchTerm}
+        placeholder="Tìm mã phiếu, khách hàng..."
+      />
 
       {/* Filters */}
-      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-        <div className="mb-4 flex items-center gap-2">
-          <Filter className="h-5 w-5 text-gray-500" />
-          <h3 className="font-semibold text-gray-900 dark:text-white">Bộ lọc</h3>
-          {hasActiveFilters && (
-            <button
-              onClick={handleResetFilters}
-              className="ml-auto text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
-            >
-              <X className="inline h-4 w-4 mr-1" />
-              Xóa bộ lọc
-            </button>
-          )}
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Search */}
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Tìm kiếm
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Mã phiếu, khách hàng..."
-                className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-              />
-            </div>
-          </div>
-
+      <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-7">
           {/* Receipt Type */}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -321,9 +420,9 @@ export default function PaymentReceiptsPage() {
             <select
               value={receiptTypeFilter}
               onChange={(e) => setReceiptTypeFilter(e.target.value as any)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              className="block w-full rounded-lg border border-gray-300 bg-white py-1.5 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             >
-              <option value="all">Tất cả</option>
+              <option value="all">Tất cả loại</option>
               <option value="sales">Thu tiền hàng</option>
               <option value="debt_collection">Thu công nợ</option>
               <option value="refund">Hoàn tiền</option>
@@ -339,7 +438,7 @@ export default function PaymentReceiptsPage() {
             <select
               value={paymentMethodFilter}
               onChange={(e) => setPaymentMethodFilter(e.target.value as any)}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              className="block w-full rounded-lg border border-gray-300 bg-white py-1.5 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             >
               <option value="all">Tất cả</option>
               <option value="cash">Tiền mặt</option>
@@ -348,196 +447,556 @@ export default function PaymentReceiptsPage() {
             </select>
           </div>
 
-          {/* Date Range */}
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Từ ngày
-              </label>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-              />
-            </div>
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Đến ngày
-              </label>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-              />
-            </div>
+          {/* Approval Status */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Duyệt
+            </label>
+            <select
+              value={approvalStatusFilter}
+              onChange={(e) => setApprovalStatusFilter(e.target.value as any)}
+              className="block w-full rounded-lg border border-gray-300 bg-white py-1.5 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            >
+              <option value="all">Tất cả</option>
+              <option value="approved">Đã duyệt</option>
+              <option value="pending">Chờ duyệt</option>
+            </select>
+          </div>
+
+          {/* Posted Status */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Sổ sách
+            </label>
+            <select
+              value={postedStatusFilter}
+              onChange={(e) => setPostedStatusFilter(e.target.value as any)}
+              className="block w-full rounded-lg border border-gray-300 bg-white py-1.5 px-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            >
+              <option value="all">Tất cả</option>
+              <option value="posted">Đã ghi sổ</option>
+              <option value="draft">Chưa ghi sổ</option>
+            </select>
+          </div>
+
+          {/* From Date */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Từ ngày
+            </label>
+            <SimpleDatePicker
+              value={fromDate}
+              onChange={(value) => setFromDate(value)}
+              placeholder="Chọn từ ngày"
+            />
+          </div>
+
+          {/* To Date */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Đến ngày
+            </label>
+            <SimpleDatePicker
+              value={toDate}
+              onChange={(value) => setToDate(value)}
+              placeholder="Chọn đến ngày"
+            />
+          </div>
+
+          {/* Items per page */}
+          <div>
+            <label
+              htmlFor="limit"
+              className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              Hiển thị
+            </label>
+            <select
+              id="limit"
+              value={limit}
+              onChange={(e) => {
+                setLimit(Number(e.target.value));
+                setPage(1);
+              }}
+              className="w-full rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            >
+              <option value={10}>10 / trang</option>
+              <option value={20}>20 / trang</option>
+              <option value={50}>50 / trang</option>
+              <option value={100}>100 / trang</option>
+            </select>
           </div>
         </div>
+
+        {/* Date Range Presets and Reset Button */}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <label className="text-xs font-medium text-gray-600 dark:text-gray-400">Nhanh:</label>
+          <button
+            onClick={() => setDateRangePreset("today")}
+            className={`rounded px-3 py-1.5 text-xs font-medium transition-colors ${
+              fromDate === new Date().toISOString().split('T')[0]
+                ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            }`}
+          >
+            Hôm nay
+          </button>
+          <button
+            onClick={() => setDateRangePreset("this_week")}
+            className="rounded bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            Tuần này
+          </button>
+          <button
+            onClick={() => setDateRangePreset("this_month")}
+            className="rounded bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            Tháng này
+          </button>
+          <button
+            onClick={() => setDateRangePreset("last_month")}
+            className="rounded bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            Tháng trước
+          </button>
+          <button
+            onClick={() => setDateRangePreset("this_quarter")}
+            className="rounded bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          >
+            Quý này
+          </button>
+        </div>
+
+        {/* Active Filters */}
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 mt-5">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Bộ lọc:
+            </span>
+
+            {searchTerm && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
+                🔍 "{searchTerm}"
+                <button
+                  onClick={() => setSearchTerm("")}
+                  className="hover:text-blue-900 dark:hover:text-blue-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {receiptTypeFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
+                Loại: {
+                  {
+                    sales: "Thu tiền hàng",
+                    debt_collection: "Thu công nợ",
+                    refund: "Hoàn tiền",
+                    other: "Khác",
+                  }[receiptTypeFilter as string]
+                }
+                <button
+                  onClick={() => setReceiptTypeFilter("all")}
+                  className="hover:text-yellow-900 dark:hover:text-yellow-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {paymentMethodFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-sm text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
+                PT: {paymentMethodFilter === "cash" ? "Tiền mặt" : paymentMethodFilter === "transfer" ? "Chuyển khoản" : "Thẻ"}
+                <button
+                  onClick={() => setPaymentMethodFilter("all")}
+                  className="hover:text-purple-900 dark:hover:text-purple-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {approvalStatusFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-sm text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-400">
+                Duyệt: {approvalStatusFilter === "approved" ? "Đã duyệt" : "Chờ duyệt"}
+                <button
+                  onClick={() => setApprovalStatusFilter("all")}
+                  className="hover:text-indigo-900 dark:hover:text-indigo-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {postedStatusFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-3 py-1 text-sm text-orange-700 dark:bg-orange-900/20 dark:text-orange-400">
+                Sổ: {postedStatusFilter === "posted" ? "Đã ghi sổ" : "Chưa ghi sổ"}
+                <button
+                  onClick={() => setPostedStatusFilter("all")}
+                  className="hover:text-orange-900 dark:hover:text-orange-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {(fromDate || toDate) && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-sm text-green-700 dark:bg-green-900/20 dark:text-green-400">
+                📅 {fromDate && new Date(fromDate).toLocaleDateString("vi-VN")}
+                {fromDate && toDate && " - "}
+                {toDate && new Date(toDate).toLocaleDateString("vi-VN")}
+                <button
+                  onClick={() => {
+                    setFromDate("");
+                    setToDate("");
+                  }}
+                  className="hover:text-green-900 dark:hover:text-green-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Xóa tất cả
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="border-b border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-800">
-              <tr>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+      <div className="overflow-x-auto overflow-y-visible min-h-80 rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+        {isLoading ? (
+          <div className="flex h-64 items-center justify-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
+          </div>
+        ) : receipts.length === 0 ? (
+          <div className="flex h-64 flex-col items-center justify-center text-gray-500 dark:text-gray-400">
+            <p className="text-sm">Không có phiếu thu nào</p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader className="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+              <TableRow>
+                <th className="px-3 py-3 text-left">
+                  <input
+                    type="checkbox"
+                    checked={
+                      selectedReceipts.length > 0 &&
+                      selectedReceipts.length === (receipts?.filter((r: any) => r.approvedAt && !r.isPosted).length || 0)
+                    }
+                    onChange={toggleSelectAll}
+                    className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Mã phiếu
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                  Khách hàng
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                  Loại phiếu
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Ngày thu
                 </th>
-                <th className="px-4 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Loại phiếu
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Khách hàng
+                </th>
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Đơn hàng
+                </th>
+                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Số tiền
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
-                  PT thanh toán
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Hình thức
                 </th>
-                <th className="px-4 py-3 text-left text-sm font-semibold text-gray-900 dark:text-white">
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Trạng thái
                 </th>
-                <th className="px-4 py-3 text-center text-sm font-semibold text-gray-900 dark:text-white">
+                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Người lập
+                </th>
+                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Thao tác
                 </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-500" />
-                      <span className="text-sm text-gray-500 dark:text-gray-400">
-                        Đang tải...
-                      </span>
-                    </div>
-                  </td>
-                </tr>
-              ) : receipts.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center">
-                    <FileText className="mx-auto h-12 w-12 text-gray-400" />
-                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                      Không có dữ liệu phiếu thu
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                receipts.map((receipt) => (
-                  <tr
-                    key={receipt.id}
-                    className="hover:bg-gray-50 dark:hover:bg-gray-800"
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {receipts.map((receipt: any, index: number) => (
+                <React.Fragment key={receipt.id}>
+                  {!receipt.approvedAt && (
+                    <TableRow className="border-t border-yellow-200 dark:border-yellow-800">
+                      <TableCell colSpan={2} className="px-3 py-2 bg-white dark:bg-gray-800">
+                        <PendingBubble text="⚠️ Chờ duyệt" type="pending" />
+                      </TableCell>
+                      <TableCell colSpan={8} className="bg-white dark:bg-gray-800"></TableCell>
+                    </TableRow>
+                  )}
+                  {receipt.approvedAt && !receipt.isPosted && (
+                    <TableRow className="border-t border-orange-200 dark:border-orange-800">
+                      <TableCell colSpan={2} className="px-3 py-2 bg-white dark:bg-gray-800">
+                        <PendingBubble text="⏳ Chờ ghi sổ" type="payment" />
+                      </TableCell>
+                      <TableCell colSpan={8} className="bg-white dark:bg-gray-800"></TableCell>
+                    </TableRow>
+                  )}
+                  <TableRow
+                    className={selectedReceipts.includes(receipt.id) ? "bg-blue-50 dark:bg-blue-900/20" : !receipt.approvedAt ? "bg-orange-50/30 dark:bg-orange-900/10" : ""}
                   >
-                    {/* Receipt Code */}
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-blue-600 dark:text-blue-400">
+                    <TableCell className="px-3 py-4 text-left">
+                      {receipt.approvedAt && !receipt.isPosted ? (
+                        <input
+                          type="checkbox"
+                          checked={selectedReceipts.includes(receipt.id)}
+                          onChange={() => toggleSelectReceipt(receipt.id)}
+                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        />
+                      ) : null}
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-sm font-bold text-gray-900 dark:text-white">
+                      <button
+                        onClick={() => router.push(`/finance/receipts/${receipt.id}`)}
+                        className="hover:text-blue-600 hover:underline dark:hover:text-blue-400"
+                      >
                         {receipt.receiptCode}
-                      </p>
-                      {receipt.orderId && receipt.order && (
-                        <p className="text-xs text-gray-500">
-                          {receipt.order.orderCode}
-                        </p>
-                      )}
-                    </td>
-
-                    {/* Customer */}
-                    <td className="px-4 py-3">
-                      <p className="text-sm text-gray-900 dark:text-white">
-                        {receipt.customer?.customerName || "-"}
-                      </p>
-                    </td>
-
-                    {/* Receipt Type */}
-                    <td className="px-4 py-3">
+                      </button>
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                      {format(new Date(receipt.receiptDate), "dd/MM/yyyy")}
+                    </TableCell>
+                    <TableCell className="px-3 py-4">
                       <ReceiptTypeBadge receiptType={receipt.receiptType} size="sm" />
-                    </td>
-
-                    {/* Receipt Date */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
-                        <Calendar className="h-4 w-4" />
-                        {format(new Date(receipt.receiptDate), "dd/MM/yyyy")}
-                      </div>
-                    </td>
-
-                    {/* Amount */}
-                    <td className="px-4 py-3 text-right">
-                      <p className="font-semibold text-gray-900 dark:text-white">
-                        {formatCurrency(receipt.amount)}
-                      </p>
-                    </td>
-
-                    {/* Payment Method */}
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                      {receipt.customerRef?.customerName || "—"}
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                      {receipt.order?.orderCode ? (
+                        <button
+                          onClick={() => router.push(`/sales/orders/${receipt.order.id}`)}
+                          className="text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                        >
+                          {receipt.order.orderCode}
+                        </button>
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-right text-sm font-semibold text-green-600 dark:text-green-400">
+                      {formatCurrency(receipt.amount)}
+                    </TableCell>
+                    <TableCell className="px-3 py-4">
                       <PaymentMethodBadge
                         paymentMethod={receipt.paymentMethod}
                         size="sm"
+                        bankName={receipt.bankName}
                       />
-                    </td>
-
-                    {/* Status */}
-                    <td className="px-4 py-3">
+                    </TableCell>
+                    <TableCell className="px-3 py-4">
                       <ReceiptStatus receipt={receipt} size="sm" />
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-center gap-2">
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-sm text-gray-700 dark:text-gray-300">
+                      {receipt.creator?.fullName || "—"}
+                    </TableCell>
+                    <TableCell className="px-3 py-4 text-right text-sm">
+                      <div className="relative flex items-center justify-end gap-1">
+                        {/* Quick View Link */}
                         <Button
-                          variant="ghost"
-                          size="sm"
-                          icon={Printer}
+                          onClick={() => router.push(`/finance/receipts/${receipt.id}`)}
+                          variant="normal"
+                          size="normal"
+                          className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                          title="Xem chi tiết"
+                        >
+                          <EyeIcon className="h-4 w-4" />
+                        </Button>
+
+                        {/* Quick Print Button */}
+                        <Button
                           onClick={() => handlePrint(receipt.id)}
-                          loading={printReceipt.isPending}
-                          title="In phiếu"
-                        />
+                          variant="normal"
+                          size="normal"
+                          className="rounded p-1 text-blue-600 hover:bg-blue-100 dark:text-blue-400 dark:hover:bg-blue-800"
+                          title="In phiếu thu"
+                        >
+                          <Printer className="h-4 w-4" />
+                        </Button>
 
-                        {!receipt.approvedAt && (
-                          <Can permission="finance.approve">
+                        {/* Dropdown Menu */}
+                        <div className="relative">
+                          {(receipt.approvedAt && receipt.isPosted) ? null : (
                             <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={CheckCircle}
                               onClick={() =>
-                                handleApprove(receipt.id, receipt.receiptCode)
+                                setOpenDropdownId(
+                                  openDropdownId === receipt.id ? null : receipt.id
+                                )
                               }
-                              loading={approveReceipt.isPending}
-                              title="Phê duyệt"
-                            />
-                          </Can>
-                        )}
+                              variant="normal"
+                              size="normal"
+                              className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                              title="Thêm thao tác"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          )}
 
-                        {!receipt.approvedAt && (
-                          <Can permission="finance.delete">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={Trash2}
-                              onClick={() =>
-                                handleDelete(receipt.id, receipt.receiptCode)
-                              }
-                              loading={deleteReceipt.isPending}
-                              className="text-red-600 hover:text-red-700"
-                              title="Xóa"
-                            />
-                          </Can>
-                        )}
+                          <Dropdown
+                            isOpen={openDropdownId === receipt.id}
+                            onClose={() => setOpenDropdownId(null)}
+                            className="w-48"
+                          >
+                            {/* Edit - Only for pending */}
+                            {!receipt.approvedAt && (
+                              <Can permission="update_payment_receipt">
+                                <DropdownItem
+                                  onClick={() => {
+                                    router.push(`/finance/receipts/${receipt.id}/edit`);
+                                    setOpenDropdownId(null);
+                                  }}
+                                  className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Edit className="h-4 w-4" />
+                                    <span>Chỉnh sửa</span>
+                                  </div>
+                                </DropdownItem>
+                              </Can>
+                            )}
+
+                            {/* Approve - Only for pending */}
+                            {!receipt.approvedAt && (
+                              <Can permission="approve_payment">
+                                <DropdownItem
+                                  onClick={() => {
+                                    handleApprove(receipt.id, receipt.receiptCode);
+                                    setOpenDropdownId(null);
+                                  }}
+                                  className="text-green-600! hover:bg-green-50! dark:text-green-400! dark:hover:bg-green-900/20!"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <CheckCircle className="h-4 w-4" />
+                                    <span>Phê duyệt</span>
+                                  </div>
+                                </DropdownItem>
+                              </Can>
+                            )}
+
+                            {/* Post - Only for approved but not posted */}
+                            {receipt.approvedAt && !receipt.isPosted && (
+                              <Can permission="post_payment_receipt">
+                                <DropdownItem
+                                  onClick={() => {
+                                    handlePost(receipt.id, receipt.receiptCode);
+                                  }}
+                                  className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <FileCheck className="h-4 w-4" />
+                                    <span>Ghi sổ</span>
+                                  </div>
+                                </DropdownItem>
+                              </Can>
+                            )}
+
+                            {/* Delete - Only for pending */}
+                            {!receipt.approvedAt && (
+                              <Can permission="delete_payment_receipt">
+                                <DropdownItem
+                                  onClick={() => {
+                                    handleDelete(receipt.id, receipt.receiptCode);
+                                    setOpenDropdownId(null);
+                                  }}
+                                  className="text-red-600! hover:bg-red-50! dark:text-red-400! dark:hover:bg-red-900/20!"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Trash2 className="h-4 w-4" />
+                                    <span>Xóa</span>
+                                  </div>
+                                </DropdownItem>
+                              </Can>
+                            )}
+                          </Dropdown>
+                        </div>
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </TableCell>
+                  </TableRow>
+                </React.Fragment>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </div>
+
+      {/* Pagination */}
+      {paginationMeta && paginationMeta.total > 0 && (
+        <div className="mt-6 flex items-center justify-between rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <div className="text-sm text-gray-700 dark:text-gray-300">
+            Hiển thị{" "}
+            <span className="font-medium">
+              {(paginationMeta.page - 1) * paginationMeta.limit + 1}
+            </span>{" "}
+            đến{" "}
+            <span className="font-medium">
+              {Math.min(
+                paginationMeta.page * paginationMeta.limit,
+                paginationMeta.total
+              )}
+            </span>{" "}
+            trong tổng số{" "}
+            <span className="font-medium">{paginationMeta.total}</span> phiếu
+          </div>
+          {paginationMeta.totalPages > 1 && (
+            <Pagination
+              currentPage={paginationMeta.page}
+              totalPages={paginationMeta.totalPages}
+              onPageChange={handlePageChange}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Approve Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showApproveDialog}
+        onClose={() => setShowApproveDialog(false)}
+        onConfirm={handleConfirmApprove}
+        title="Phê duyệt phiếu thu"
+        message={`Phê duyệt phiếu thu ${selectedReceipt?.receiptCode}?\n\nCông nợ khách hàng sẽ được cập nhật tự động (nếu có).`}
+        confirmText="Phê duyệt"
+        variant="success"
+        isLoading={approveReceipt.isPending}
+        showNotes={true}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showDeleteDialog}
+        onClose={() => setShowDeleteDialog(false)}
+        onConfirm={handleConfirmDelete}
+        title="Xóa phiếu thu"
+        message={`Bạn có chắc chắn muốn xóa phiếu thu ${selectedReceipt?.receiptCode}?\n\nThao tác này không thể hoàn tác.`}
+        confirmText="Xóa"
+        variant="danger"
+        isLoading={deleteReceipt.isPending}
+      />
+
+      {/* Post Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showPostDialog}
+        onClose={() => setShowPostDialog(false)}
+        onConfirm={handleConfirmPost}
+        title="Ghi sổ phiếu thu"
+        message={`Ghi sổ phiếu thu ${selectedReceipt?.receiptCode}?\n\nSau khi ghi sổ, phiếu thu sẽ được cập nhật vào quỹ tiền mặt và công nợ khách hàng.`}
+        confirmText="Ghi sổ"
+        variant="success"
+        isLoading={postReceipt.isPending}
+        showNotes={true}
+      />
     </div>
   );
 }

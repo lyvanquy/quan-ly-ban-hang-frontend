@@ -13,6 +13,7 @@ import type {
 } from "@/types";
 import { toast } from "react-hot-toast";
 import { type ProductFormData } from "@/lib/validations";
+import { getLabelNameByType } from "@/lib/product";
 
 // Query Keys
 export const productKeys = {
@@ -81,6 +82,16 @@ export function usePackagingStats() {
   });
 }
 
+export function useGoodsStats() {
+  return useQuery({
+    queryKey: [...productKeys.stats(), "goods"],
+    queryFn: async () => {
+      const response = await api.get<ApiResponse<PackagingStats>>("/products/stats/goods");
+      return response.data;
+    },
+  });
+}
+
 // Create Product Mutation
 export function useCreateProduct() {
   const queryClient = useQueryClient();
@@ -90,13 +101,13 @@ export function useCreateProduct() {
       const response = await api.post<ApiResponse<Product>>("/products", data);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (response) => {
       queryClient.invalidateQueries({ queryKey: productKeys.lists() });
       queryClient.invalidateQueries({ queryKey: productKeys.stats() });
-      toast.success("Tạo sản phẩm thành công!");
+      toast.success(`Tạo ${getLabelNameByType((response as any).productType)} thành công!`);
     },
     onError: (error: any) => {
-      toast.error(error?.error?.message || "Tạo sản phẩm thất bại!");
+      toast.error(error?.error?.message || "Tạo thất bại!");
     },
   });
 }
@@ -146,9 +157,10 @@ export function useToggleProductStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (id: number) => {
-      const response = await api.patch<ApiResponse<Product>>(
-        `/products/${id}/toggle-status`
+    mutationFn: async ({ id, newStatus }: { id: number; newStatus: "active" | "inactive" | "discontinued" }) => {
+      const response = await api.put<ApiResponse<Product>>(
+        `/products/${id}`,
+        { status: newStatus }
       );
       return response.data;
     },

@@ -9,19 +9,22 @@ import {
   useSuppliers,
   useWarehouses,
   usePackagingStats,
+  useCreateProduct,
 } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import { ProductTable } from "@/components/products";
 import Button from "@/components/ui/button/Button";
 import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import ImportPreviewModal from "@/components/ui/modal/ImportPreviewModal";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import { ApiResponse, Category, PackagingStats, Product, Supplier, Warehouse, type ProductStatus } from "@/types";
-import { Download, Plus, AlertTriangle, Clock, DollarSign, Package, Printer } from "lucide-react";
+import { ApiResponse, Category, PackagingStats, PackagingType, Product, Supplier, Warehouse, type ProductStatus } from "@/types";
+import { Download, Plus, AlertTriangle, Clock, DollarSign, Package, Printer, Upload, X, RotateCcw } from "lucide-react";
 import { useDebounce } from "@/hooks";
-import { handleExportExcelMaterial } from "@/lib/excel";
+import { handleExportExcelPackaging, handleImportExcelPackaging } from "@/lib/excel";
 import { handlePrintBarcodes } from "@/lib/barecode";
 import { formatCurrency } from "@/lib/utils";
+import toast from "react-hot-toast";
 
 export default function PackagingPage() {
   // Pagination & Filters
@@ -29,15 +32,24 @@ export default function PackagingPage() {
   const [limit, setLimit] = useState(20);
   const [searchTerm, setSearchTerm] = useState("");
   const debouncedSearch = useDebounce(searchTerm, 400);
-  
   const [statusFilter, setStatusFilter] = useState<
     "all" | ProductStatus
   >("all");
   const [categoryFilter, setCategoryFilter] = useState<number | "all">("all");
   const [supplierFilter, setSupplierFilter] = useState<number | "all">("all");
   const [warehouseFilter, setWarehouseFilter] = useState<number | "all">("all");
+  const [packagingTypeFilter, setPackagingTypeFilter] = useState<PackagingType | "all">("all");
+
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+
+  // Import states
+  const [showImportPreview, setShowImportPreview] = useState(false);
+  const [importData, setImportData] = useState<any[]>([]);
+  const [importErrors, setImportErrors] = useState<Array<{ row: number; sku: string; message: string }>>([]);
+  const [importDuplicates, setImportDuplicates] = useState<Array<{ row: number; sku: string }>>([]);
+  const [isImporting, setIsImporting] = useState(false);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   // Fetch raw material stats
   const { data: statsResponse, isLoading: statsLoading } = usePackagingStats();
@@ -52,6 +64,7 @@ export default function PackagingPage() {
     ...(categoryFilter !== "all" && { categoryId: categoryFilter }),
     ...(supplierFilter !== "all" && { supplierId: supplierFilter }),
     ...(warehouseFilter !== "all" && { warehouseId: warehouseFilter }),
+    ...(packagingTypeFilter !== "all" && { packagingType: packagingTypeFilter }),
   });
   const response = data as unknown as ApiResponse<Product[]>;
 
@@ -67,12 +80,13 @@ export default function PackagingPage() {
   const suppliersTemp = suppliersResponse as unknown as ApiResponse<Supplier[]>;
   const { data: warehousesResponse } = useWarehouses({ 
     status: "active",
-    warehouseType: "raw_material",
+    warehouseType: "packaging",
     limit: 1000,
   });
   const warehousesTemp = warehousesResponse as unknown as ApiResponse<Warehouse[]>;
 
   const deleteProduct = useDeleteProduct();
+  const createProduct = useCreateProduct();
 
   const categories = categoriesTemp?.data || [];
   const suppliers = suppliersTemp?.data || [];
@@ -91,9 +105,92 @@ export default function PackagingPage() {
     setPage(newPage);
   };
 
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("all");
+    setCategoryFilter("all");
+    setSupplierFilter("all");
+    setWarehouseFilter("all");
+    setPackagingTypeFilter("all");
+  };
+
+  const hasActiveFilters = 
+    searchTerm !== "" || 
+    statusFilter !== "all" || 
+    categoryFilter !== "all" || 
+    supplierFilter !== "all" || 
+    warehouseFilter !== "all" || 
+    packagingTypeFilter !== "all";
+
   const handleDeleteClick = (product: Product) => {
     setDeletingProduct(product);
     setIsDeleteDialogOpen(true);
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const existingSkus = new Set(products.map((p) => p.sku.toUpperCase()));
+      
+      const result = await handleImportExcelPackaging(
+        file,
+        existingSkus,
+        categories,
+        suppliers
+      );
+
+      setImportData(result.data);
+      setImportErrors(result.errors);
+      setImportDuplicates(result.duplicates);
+      setShowImportPreview(true);
+
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } catch (error: any) {
+      toast.error(error.message || "Lỗi khi đọc file Excel");
+    }
+  };
+
+  const handleConfirmImport = async () => {
+    if (importData.length === 0) {
+      toast.error("Không có dữ liệu hợp lệ để nhập");
+      return;
+    }
+
+    setIsImporting(true);
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const productData of importData) {
+      try {
+        await createProduct.mutateAsync(productData);
+        successCount++;
+      } catch (error) {
+        failCount++;
+      }
+    }
+
+    setIsImporting(false);
+    setShowImportPreview(false);
+    setImportData([]);
+    setImportErrors([]);
+    setImportDuplicates([]);
+
+    if (failCount === 0) {
+      toast.success(`✅ Nhập thành công ${successCount} bao bì!`);
+    } else {
+      toast.success(
+        `⚠️ Nhập ${successCount}/${importData.length} bao bì. ${failCount} lỗi.`
+      );
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -133,11 +230,30 @@ export default function PackagingPage() {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Import Excel */}
+          <Can permission="create_product">
+            <Button
+              variant="outline"
+              size="smm"
+              onClick={handleImportClick}
+            >
+              <Upload className="mr-2 h-5 w-5" />
+              Nhập Excel
+            </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+          </Can>
+
           {/* Export Excel */}
           <Button
             variant="outline"
             size="smm"
-            onClick={() => handleExportExcelMaterial(products)}
+            onClick={() => handleExportExcelPackaging(products)}
             disabled={products.length === 0}
           >
             <Download className="mr-2 h-5 w-5" />
@@ -157,7 +273,7 @@ export default function PackagingPage() {
 
           {/* Add Product */}
           <Can permission="create_product">
-            <Link href="/material/create">
+            <Link href="/packaging/create">
               <Button variant="primary" size="smm">
                 <Plus className="mr-2 h-5 w-5" />
                 Thêm bao bì
@@ -182,7 +298,7 @@ export default function PackagingPage() {
                       Tổng bao bì
                     </p>
                     <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
-                    {stats?.totalRawMaterials || 0}
+                    {stats?.totalPackaging || 0}
                     </p>
                 </div>
                 <div className="relative">
@@ -326,28 +442,33 @@ export default function PackagingPage() {
         </div>
         </div>
 
+      {/* Search Bar */}
+      <div className="relative">
+        <svg className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <input
+          type="text"
+          placeholder="Tên, SKU, Barcode..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+        />
+        {searchTerm && (
+          <button
+            onClick={() => setSearchTerm("")}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+      </div>
+
       {/* Filters */}
       <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
         <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-6">
-          {/* Search */}
-          <div>
-            <label
-              htmlFor="search"
-              className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
-            >
-              Tìm kiếm
-            </label>
-            <input
-              type="text"
-              id="search"
-              placeholder="Tên, SKU, Barcode..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-
-
           {/* Category Filter */}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -366,6 +487,30 @@ export default function PackagingPage() {
               placeholder="Chọn danh mục..."
               isClearable={false}
             />
+          </div>
+
+          {/* Packaging Type Filter */}
+          <div>
+            <label htmlFor="packagingType" className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Loại bao bì
+            </label>
+            <select
+              id="packagingType"
+              value={packagingTypeFilter}
+              onChange={(e) =>
+                setPackagingTypeFilter(
+                  e.target.value as "all" | PackagingType
+                )
+              }
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            >
+              <option value="all">Tất cả</option>
+              <option value="bottle">Chai</option>
+              <option value="box">Hộp/Thùng</option>
+              <option value="bag">Túi/Gói</option>
+              <option value="label">Nhãn</option>
+              <option value="other">Khác</option>
+            </select>
           </div>
 
           {/* Supplier Filter */}
@@ -427,9 +572,8 @@ export default function PackagingPage() {
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
             >
               <option value="all">Tất cả</option>
-              <option value="active">Hoạt động</option>
-              <option value="inactive">Tạm ngưng</option>
-              <option value="discontinued">Ngừng kinh doanh</option>
+              <option value="active">Đang dùng</option>
+              <option value="inactive">Ngừng nhập</option>
             </select>
           </div>
 
@@ -457,14 +601,104 @@ export default function PackagingPage() {
             </select>
           </div>
         </div>
+
+        {/* Active Filters */}
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 mt-5">
+            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              Bộ lọc:
+            </span>
+
+            {searchTerm && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-sm text-blue-700 dark:bg-blue-900/20 dark:text-blue-400">
+                🔍 "{searchTerm}"
+                <button
+                  onClick={() => setSearchTerm("")}
+                  className="hover:text-blue-900 dark:hover:text-blue-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {categoryFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-3 py-1 text-sm text-purple-700 dark:bg-purple-900/20 dark:text-purple-400">
+                Danh mục: {categories.find((c) => c.id === categoryFilter)?.categoryName || categoryFilter}
+                <button
+                  onClick={() => setCategoryFilter("all")}
+                  className="hover:text-purple-900 dark:hover:text-purple-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {supplierFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-pink-100 px-3 py-1 text-sm text-pink-700 dark:bg-pink-900/20 dark:text-pink-400">
+                NCC: {suppliers.find((s) => s.id === supplierFilter)?.supplierName || supplierFilter}
+                <button
+                  onClick={() => setSupplierFilter("all")}
+                  className="hover:text-pink-900 dark:hover:text-pink-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {warehouseFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-3 py-1 text-sm text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-400">
+                Kho: {warehouses.find((w) => w.id === warehouseFilter)?.warehouseName || warehouseFilter}
+                <button
+                  onClick={() => setWarehouseFilter("all")}
+                  className="hover:text-indigo-900 dark:hover:text-indigo-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {packagingTypeFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-cyan-100 px-3 py-1 text-sm text-cyan-700 dark:bg-cyan-900/20 dark:text-cyan-400">
+                Loại bao bì: {packagingTypeFilter}
+                <button
+                  onClick={() => setPackagingTypeFilter("all")}
+                  className="hover:text-cyan-900 dark:hover:text-cyan-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== "all" && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-3 py-1 text-sm text-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-400">
+                Trạng thái: {statusFilter === "active" ? "Đang dùng" : statusFilter === "inactive" ? "Ngừng nhập" : "Ngừng kinh doanh"}
+                <button
+                  onClick={() => setStatusFilter("all")}
+                  className="hover:text-yellow-900 dark:hover:text-yellow-300"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={handleResetFilters}
+              className="inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Xóa tất cả
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Product Table */}
       <ProductTable
         data={products}
-        urlProduct="material"
-        name="Tên nguyên liệu"
+        urlProduct="packaging"
+        name="Tên bao bì"
         priceName="Giá nhập"
+        priceKey="purchasePrice"
         isLoading={isLoading}
         enableSelection={false}
         onDelete={handleDeleteClick}
@@ -486,7 +720,7 @@ export default function PackagingPage() {
               )}
             </span>{" "}
             trong tổng số{" "}
-            <span className="font-medium">{paginationMeta.total}</span> sản phẩm
+            <span className="font-medium">{paginationMeta.total}</span> bao bì
           </div>
           {paginationMeta.totalPages > 1 && (
             <Pagination
@@ -503,12 +737,30 @@ export default function PackagingPage() {
         isOpen={isDeleteDialogOpen}
         onClose={closeDeleteDialog}
         onConfirm={handleConfirmDelete}
-        title="Xóa nguyên liệu"
-        message={`Bạn có chắc chắn muốn xóa nguyên liệu "${deletingProduct?.productName}"? Hành động này không thể hoàn tác.`}
+        title="Xóa bao bì"
+        message={`Bạn có chắc chắn muốn xóa bao bì "${deletingProduct?.productName}"? Hành động này không thể hoàn tác.`}
         confirmText="Xóa"
         cancelText="Hủy"
         variant="danger"
         isLoading={deleteProduct.isPending}
+      />
+
+      {/* Import Preview Modal */}
+      <ImportPreviewModal
+        isOpen={showImportPreview}
+        onClose={() => {
+          setShowImportPreview(false);
+          setImportData([]);
+          setImportErrors([]);
+          setImportDuplicates([]);
+        }}
+        onConfirm={handleConfirmImport}
+        validCount={importData.length}
+        errorCount={importErrors.length}
+        duplicateCount={importDuplicates.length}
+        errors={importErrors}
+        duplicates={importDuplicates}
+        isLoading={isImporting}
       />
     </div>
   );

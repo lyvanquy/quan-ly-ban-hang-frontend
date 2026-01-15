@@ -2,14 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import * as XLSX from "xlsx";
 import {
   useProducts,
   useDeleteProduct,
   useCategories,
   useSuppliers,
   useRawMaterialStats,
-  type RawMaterialStats,
   useWarehouses,
+  useCreateProduct,
 } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import { ProductTable } from "@/components/products";
@@ -17,12 +18,226 @@ import Button from "@/components/ui/button/Button";
 import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import { ApiResponse, Category, Product, Supplier, Warehouse, type ProductStatus } from "@/types";
-import { Download, Plus, AlertTriangle, Clock, DollarSign, Package, Printer } from "lucide-react";
+import { ApiResponse, Category, Product, RawMaterialStats, Supplier, Warehouse, type ProductStatus } from "@/types";
+import { Download, Plus, AlertTriangle, Clock, DollarSign, Package, Printer, Upload, CheckCircle2, X } from "lucide-react";
 import { useDebounce } from "@/hooks";
 import { handleExportExcelMaterial } from "@/lib/excel";
 import { handlePrintBarcodes } from "@/lib/barecode";
 import { formatCurrency } from "@/lib/utils";
+
+// Import materials from Excel
+const handleImportMaterials = async (
+  file: File,
+  existingProducts: Product[],
+  categories: Category[],
+  suppliers: Supplier[]
+): Promise<{
+  data: Array<any>;
+  errors: Array<{ row: number; sku: string; message: string }>;
+  duplicates: Array<{ row: number; sku: string }>;
+}> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = async (e) => {
+      try {
+        const data = e.target?.result;
+        const workbook = XLSX.read(data, { type: "binary" });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+        const validProducts: any[] = [];
+        const errors: Array<{ row: number; sku: string; message: string }> = [];
+        const duplicates: Array<{ row: number; sku: string }> = [];
+        const processedSkus = new Set<string>();
+
+        // Create a map of existing SKUs
+        const existingSkuMap = new Map<string, number>();
+        existingProducts.forEach((prod) => {
+          if (prod.sku) {
+            existingSkuMap.set(prod.sku.toUpperCase(), prod.id);
+          }
+        });
+
+        const columnMapping: Record<string, string[]> = {
+          sku: ["SKU", "sku", "Mã SKU"],
+          productName: ["Tên sản phẩm", "productName", "Product Name"],
+          categoryName: ["Danh mục", "categoryName", "Category"],
+          supplierName: ["Nhà cung cấp", "supplierName", "Supplier"],
+          unit: ["Đơn vị", "unit", "Unit"],
+          barcode: ["Barcode", "barcode", "Mã vạch"],
+          purchasePrice: ["Giá nhập", "purchasePrice", "Purchase Price"],
+          sellingPriceRetail: ["Giá bán lẻ", "sellingPriceRetail", "Retail Price"],
+          sellingPriceWholesale: ["Giá bán sỉ", "sellingPriceWholesale", "Wholesale Price"],
+          sellingPriceVip: ["Giá VIP", "sellingPriceVip", "VIP Price"],
+          minStockLevel: ["Tồn tối thiểu", "minStockLevel", "Min Stock"],
+          status: ["Trạng thái", "status", "Status"],
+        };
+
+        const getColumnValue = (row: any, columnAlternatives: string[]) => {
+          for (const alt of columnAlternatives) {
+            if (row[alt] !== undefined && row[alt] !== null && row[alt] !== "") {
+              return row[alt];
+            }
+          }
+          return undefined;
+        };
+
+        jsonData.forEach((row: any, index: number) => {
+          const rowNumber = index + 2;
+          const sku = getColumnValue(row, columnMapping.sku);
+          const productName = getColumnValue(row, columnMapping.productName);
+          const unit = getColumnValue(row, columnMapping.unit);
+          const categoryName = getColumnValue(row, columnMapping.categoryName);
+          const supplierName = getColumnValue(row, columnMapping.supplierName);
+
+          // Validate required fields
+          if (!sku || !sku.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              sku: sku || "N/A",
+              message: "SKU là bắt buộc",
+            });
+            return;
+          }
+
+          const skuStr = sku.toString().trim().toUpperCase();
+
+          // Check for duplicates in existing data
+          if (existingSkuMap.has(skuStr)) {
+            duplicates.push({
+              row: rowNumber,
+              sku: skuStr,
+            });
+            return;
+          }
+
+          // Check for duplicates in current import
+          if (processedSkus.has(skuStr)) {
+            duplicates.push({
+              row: rowNumber,
+              sku: skuStr,
+            });
+            return;
+          }
+
+          if (!productName || !productName.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              sku: skuStr,
+              message: "Tên sản phẩm là bắt buộc",
+            });
+            return;
+          }
+
+          if (!unit || !unit.toString().trim()) {
+            errors.push({
+              row: rowNumber,
+              sku: skuStr,
+              message: "Đơn vị là bắt buộc",
+            });
+            return;
+          }
+
+          // Find category ID
+          let categoryId = undefined;
+          if (categoryName && categoryName.toString().trim()) {
+            const category = categories.find(
+              (c) => c.categoryName.toLowerCase() === categoryName.toString().trim().toLowerCase()
+            );
+            if (!category) {
+              errors.push({
+                row: rowNumber,
+                sku: skuStr,
+                message: `Danh mục "${categoryName}" không tồn tại`,
+              });
+              return;
+            }
+            categoryId = category.id;
+          }
+
+          // Find supplier ID
+          let supplierId = undefined;
+          if (supplierName && supplierName.toString().trim()) {
+            const supplier = suppliers.find(
+              (s) => s.supplierName.toLowerCase() === supplierName.toString().trim().toLowerCase()
+            );
+            if (!supplier) {
+              errors.push({
+                row: rowNumber,
+                sku: skuStr,
+                message: `Nhà cung cấp "${supplierName}" không tồn tại`,
+              });
+              return;
+            }
+            supplierId = supplier.id;
+          }
+
+          // Parse prices
+          const parsePrice = (val: any) => {
+            const num = parseFloat(val);
+            return isNaN(num) || num < 0 ? 0 : num;
+          };
+
+          const purchasePrice = parsePrice(getColumnValue(row, columnMapping.purchasePrice) || 0);
+          const sellingPriceRetail = parsePrice(
+            getColumnValue(row, columnMapping.sellingPriceRetail) || 0
+          );
+          const sellingPriceWholesale = parsePrice(
+            getColumnValue(row, columnMapping.sellingPriceWholesale) || 0
+          );
+          const sellingPriceVip = parsePrice(getColumnValue(row, columnMapping.sellingPriceVip) || 0);
+          const minStockLevel = parsePrice(getColumnValue(row, columnMapping.minStockLevel) || 0);
+
+          // Parse status
+          let status: "active" | "inactive" | "discontinued" = "active";
+          const statusVal = getColumnValue(row, columnMapping.status);
+          if (statusVal) {
+            const statusStr = statusVal.toString().toLowerCase().trim();
+            if (statusStr === "tạm ngưng" || statusStr === "inactive") {
+              status = "inactive";
+            } else if (statusStr === "ngừng kinh doanh" || statusStr === "discontinued") {
+              status = "discontinued";
+            }
+          }
+
+          validProducts.push({
+            sku: skuStr,
+            productName: productName.toString().trim(),
+            productType: "raw_material",
+            categoryId,
+            supplierId,
+            unit: unit.toString().trim(),
+            barcode: getColumnValue(row, columnMapping.barcode)?.toString().trim() || undefined,
+            purchasePrice,
+            sellingPriceRetail,
+            sellingPriceWholesale,
+            sellingPriceVip,
+            minStockLevel,
+            status,
+          });
+
+          processedSkus.add(skuStr);
+        });
+
+        resolve({
+          data: validProducts,
+          errors,
+          duplicates,
+        });
+      } catch (error: any) {
+        reject(new Error(`Lỗi khi đọc file: ${error.message}`));
+      }
+    };
+
+    reader.onerror = () => {
+      reject(new Error("Lỗi khi đọc file"));
+    };
+
+    reader.readAsBinaryString(file);
+  });
+};
 
 export default function ProductsPage() {
   // Pagination & Filters
@@ -39,6 +254,14 @@ export default function ProductsPage() {
   const [warehouseFilter, setWarehouseFilter] = useState<number | "all">("all");
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+
+  // Import state
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importResult, setImportResult] = useState<{
+    data: any[];
+    errors: Array<{ row: number; sku: string; message: string }>;
+    duplicates: Array<{ row: number; sku: string }>;
+  } | null>(null);
 
   // Fetch raw material stats
   const { data: statsResponse, isLoading: statsLoading } = useRawMaterialStats();
@@ -74,6 +297,7 @@ export default function ProductsPage() {
   const warehousesTemp = warehousesResponse as unknown as ApiResponse<Warehouse[]>;
 
   const deleteProduct = useDeleteProduct();
+  const createProduct = useCreateProduct();
 
   const categories = categoriesTemp?.data || [];
   const suppliers = suppliersTemp?.data || [];
@@ -107,6 +331,23 @@ export default function ProductsPage() {
   const closeDeleteDialog = () => {
     setIsDeleteDialogOpen(false);
     setDeletingProduct(null);
+  };
+
+  // Handle import file selection
+  const handleImportFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      const result = await handleImportMaterials(file, products, categories, suppliers);
+      setImportResult(result);
+      setIsImportModalOpen(true);
+    } catch (error: any) {
+      alert(`Lỗi: ${error.message}`);
+    }
+
+    // Reset file input
+    event.target.value = "";
   };
 
   if (error) {
@@ -144,6 +385,32 @@ export default function ProductsPage() {
             <Download className="mr-2 h-5 w-5" />
             Xuất Excel
           </Button>
+
+          {/* Import Excel */}
+          <div>
+            <input
+              id="import-excel-material"
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+            <label htmlFor="import-excel-material">
+              <Button
+                onClick={(e) => {
+                  e.preventDefault();
+                  const fileInput = document.getElementById("import-excel-material") as HTMLInputElement;
+                  fileInput?.click();
+                }}
+                variant="outline"
+                size="smm"
+                title="Nhập danh sách nguyên liệu từ Excel"
+              >
+                <Upload className="mr-2 h-5 w-5" />
+                Nhập Excel
+              </Button>
+            </label>
+          </div>
 
           {/* Print Barcodes */}
           <Button
@@ -466,6 +733,7 @@ export default function ProductsPage() {
         urlProduct="material"
         name="Tên nguyên liệu"
         priceName="Giá nhập"
+        priceKey="purchasePrice"
         isLoading={isLoading}
         enableSelection={false}
         onDelete={handleDeleteClick}
@@ -511,6 +779,160 @@ export default function ProductsPage() {
         variant="danger"
         isLoading={deleteProduct.isPending}
       />
+
+      {/* Import Preview Modal */}
+      {isImportModalOpen && importResult && (
+        <div className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-3xl rounded-lg bg-white shadow-xl dark:bg-gray-900 max-h-[80vh] overflow-y-auto flex flex-col">
+            {/* Header */}
+            <div className="sticky top-0 flex items-center justify-between border-b border-gray-200 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-900">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Xem trước Nguyên Liệu
+              </h2>
+              <button
+                onClick={() => setIsImportModalOpen(false)}
+                className="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              {/* Summary */}
+              <div className="mb-6 grid grid-cols-3 gap-4">
+                <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
+                  <p className="text-sm text-green-600 dark:text-green-400">Hợp lệ</p>
+                  <p className="mt-1 text-2xl font-bold text-green-600 dark:text-green-400">
+                    {importResult.data.length}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-red-50 p-4 dark:bg-red-900/20">
+                  <p className="text-sm text-red-600 dark:text-red-400">Lỗi</p>
+                  <p className="mt-1 text-2xl font-bold text-red-600 dark:text-red-400">
+                    {importResult.errors.length}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-yellow-50 p-4 dark:bg-yellow-900/20">
+                  <p className="text-sm text-yellow-600 dark:text-yellow-400">Trùng lặp</p>
+                  <p className="mt-1 text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+                    {importResult.duplicates.length}
+                  </p>
+                </div>
+              </div>
+
+              {/* Valid Data */}
+              {importResult.data.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                    Nguyên liệu sẽ được nhập ({importResult.data.length})
+                  </h3>
+                  <div className="overflow-x-auto rounded border border-gray-200 dark:border-gray-700">
+                    <table className="w-full text-sm">
+                      <thead className="bg-gray-50 dark:bg-gray-800">
+                        <tr>
+                          <th className="px-4 py-2 text-left text-gray-700 dark:text-gray-300">SKU</th>
+                          <th className="px-4 py-2 text-left text-gray-700 dark:text-gray-300">Tên</th>
+                          <th className="px-4 py-2 text-left text-gray-700 dark:text-gray-300">Danh mục</th>
+                          <th className="px-4 py-2 text-left text-gray-700 dark:text-gray-300">Trạng thái</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                        {importResult.data.map((item, idx) => (
+                          <tr key={idx} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                            <td className="px-4 py-2 text-gray-900 dark:text-white font-mono">{item.sku}</td>
+                            <td className="px-4 py-2 text-gray-900 dark:text-white">{item.productName}</td>
+                            <td className="px-4 py-2 text-gray-600 dark:text-gray-400">
+                              {categories.find(c => c.id === item.categoryId)?.categoryName || "-"}
+                            </td>
+                            <td className="px-4 py-2">
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                                item.status === "active"
+                                  ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+                                  : "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300"
+                              }`}>
+                                {item.status === "active" ? "Hoạt động" : "Tạm ngưng"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Errors */}
+              {importResult.errors.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                    <AlertTriangle className="h-4 w-4 text-red-600" />
+                    Lỗi ({importResult.errors.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {importResult.errors.map((error, idx) => (
+                      <div key={idx} className="rounded border border-red-200 bg-red-50 p-3 text-sm dark:border-red-900/30 dark:bg-red-900/10">
+                        <p className="font-medium text-red-800 dark:text-red-300">Hàng {error.row}</p>
+                        <p className="text-red-700 dark:text-red-400">{error.message}</p>
+                        {error.sku && (
+                          <p className="text-xs text-red-600 dark:text-red-500">SKU: {error.sku}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Duplicates */}
+              {importResult.duplicates.length > 0 && (
+                <div>
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                    Trùng lặp ({importResult.duplicates.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {importResult.duplicates.map((dup, idx) => (
+                      <div key={idx} className="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm dark:border-yellow-900/30 dark:bg-yellow-900/10">
+                        <p className="font-medium text-yellow-800 dark:text-yellow-300">Hàng {dup.row}</p>
+                        <p className="text-yellow-700 dark:text-yellow-400">SKU "{dup.sku}" đã tồn tại trong hệ thống</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="sticky bottom-0 flex justify-end gap-3 border-t border-gray-200 bg-white px-6 py-4 dark:border-gray-700 dark:bg-gray-900">
+              <Button
+                variant="outline"
+                onClick={() => setIsImportModalOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                variant="primary"
+                onClick={async () => {
+                  try {
+                    for (const item of importResult.data) {
+                      await createProduct.mutateAsync(item);
+                    }
+                    setIsImportModalOpen(false);
+                    setImportResult(null);
+                    alert("Nhập nguyên liệu thành công!");
+                  } catch (error: any) {
+                    alert(`Lỗi: ${error.message}`);
+                  }
+                }}
+                isLoading={createProduct.isPending}
+              >
+                Nhập ({importResult.data.length})
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

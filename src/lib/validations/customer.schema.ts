@@ -2,6 +2,12 @@ import { z } from "zod";
 
 // Create Customer Schema
 export const createCustomerSchema = z.object({
+  customerCode: z
+    .string()
+    .min(1, "Mã khách hàng là bắt buộc")
+    .max(50, "Mã khách hàng không được quá 50 ký tự")
+    .optional(),
+
   customerName: z
     .string({})
     .min(1, "Tên khách hàng là bắt buộc")
@@ -14,7 +20,7 @@ export const createCustomerSchema = z.object({
     .refine((val) => !!val, { message: "Loại khách hàng là bắt buộc" })
   ,
 
-  gender: z.enum(["male", "female", "other"]).optional(),
+  gender: z.enum(["male", "female", "other"]).refine((val) => !!val, { message: "Giới tính không hợp lệ" }),
 
   contactPerson: z
     .string()
@@ -80,6 +86,12 @@ export const createCustomerSchema = z.object({
 
 // Update Customer Schema
 export const updateCustomerSchema = z.object({
+  customerCode: z
+    .string()
+    .min(1, "Mã khách hàng là bắt buộc")
+    .max(50, "Mã khách hàng không được quá 50 ký tự")
+    .optional(),
+
   customerName: z
     .string()
     .min(1, "Tên khách hàng là bắt buộc")

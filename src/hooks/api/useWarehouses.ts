@@ -19,7 +19,7 @@ export function useWarehouses(params?: PaginationParams & WarehouseFilters) {
   return useQuery({
     queryKey: warehouseKeys.list(params),
     queryFn: async () => {
-      const response = await api.get<ApiResponse<Warehouse[]>>("/warehouses", {
+      const response = await api.get<ApiResponse<Warehouse[]>  & { cards: WarehouseCards }>("/warehouses", {
         params,
       });
       return response;
@@ -124,14 +124,3 @@ export function useWarehouseStatistics(id: number, enabled = true) {
   });
 }
 
-// Get Dashboard Statistics (Overview for all warehouses)
-export function useWarehouseCards() {
-  return useQuery({
-    queryKey: ["warehouses", "dashboard-stats"],
-    queryFn: async () => {
-      const response = await api.get<ApiResponse<WarehouseCards>>("/warehouses/cards/view");
-      return response.data;
-    },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-}

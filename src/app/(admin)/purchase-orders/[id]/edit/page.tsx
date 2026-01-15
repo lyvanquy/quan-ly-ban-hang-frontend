@@ -17,7 +17,7 @@ import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { ProductSelector } from "@/components/inventory";
 import { FormDatePicker } from "@/components/form/FormDatePicker";
 import { formatCurrency } from "@/lib/utils";
-import { ArrowLeft, Lock } from "lucide-react";
+import { ArrowLeft, Box, Lock, Save, Trash2 } from "lucide-react";
 import type { Product, Supplier, Warehouse, PurchaseOrder } from "@/types";
 import {
   updatePurchaseOrderSchema,
@@ -193,13 +193,14 @@ export default function EditPurchaseOrderPage() {
             Chỉnh sửa thông tin: {po.poCode}
           </p>
         </div>
-        <button
+        <Button
           onClick={() => router.back()}
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          variant="outline"
+          size="ssmm"
         >
           <ArrowLeft className="h-4 w-4" />
           Quay lại
-        </button>
+        </Button>
       </div>
 
       {/* Status Alert */}
@@ -392,19 +393,7 @@ export default function EditPurchaseOrderPage() {
                     className="w-full"
                     disabled={details.length === 0}
                   >
-                    <svg
-                      className="mr-2 h-5 w-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M5 13l4 4L19 7"
-                      />
-                    </svg>
+                    <Save className="mr-2 h-4 w-4" />
                     Cập nhật đơn hàng
                   </Button>
                   <Button
@@ -497,19 +486,7 @@ export default function EditPurchaseOrderPage() {
                                     />
                                   ) : (
                                     <div className="h-10 w-10 rounded bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                                      <svg
-                                        className="h-5 w-5 text-gray-400"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24"
-                                      >
-                                        <path
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          strokeWidth={2}
-                                          d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                                        />
-                                      </svg>
+                                      <Box className="h-5 w-5 text-gray-400" />
                                     </div>
                                   )}
                                   <div>
@@ -583,26 +560,16 @@ export default function EditPurchaseOrderPage() {
 
                             {/* Actions */}
                             <td className="px-4 py-3 text-center">
-                              <button
+                              <Button
                                 type="button"
                                 onClick={() => handleRemoveItem(index)}
                                 className="inline-flex items-center justify-center rounded-lg p-1.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
                                 title="Xóa"
+                                size="normal"
+                                variant="normal"
                               >
-                                <svg
-                                  className="h-5 w-5"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                  />
-                                </svg>
-                              </button>
+                                <Trash2 className="h-5 w-5" />
+                              </Button>
                             </td>
                           </tr>
                         );

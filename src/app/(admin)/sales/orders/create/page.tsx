@@ -9,10 +9,18 @@ import WarehouseSelector from "@/components/sales/WarehouseSelector";
 import ProductCart from "@/components/sales/ProductCart";
 import OrderSummary from "@/components/sales/OrderSummary";
 import Button from "@/components/ui/button/Button";
+import AlertDialog from "@/components/ui/modal/AlertDialog";
 import { ArrowLeft, Save } from "lucide-react";
 import Link from "next/link";
 import type { Customer, PaymentMethod, SalesChannel, CreateSalesOrderDto } from "@/types";
 import { SALES_CHANNEL_LABELS } from "@/lib/constants";
+
+interface Alert {
+  isOpen: boolean;
+  title?: string;
+  message: string;
+  variant: "success" | "danger" | "warning" | "info";
+}
 
 export default function CreateSalesOrderPage() {
   const router = useRouter();
@@ -22,11 +30,15 @@ export default function CreateSalesOrderPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<number | null>(null);
   const [salesChannel, setSalesChannel] = useState<SalesChannel>("retail");
+  const [isPickupOrder, setIsPickupOrder] = useState(false); // true = lấy ngay, false = giao hàng
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
   const [shippingFee, setShippingFee] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [paidAmount, setPaidAmount] = useState(0);
   const [notes, setNotes] = useState("");
+  const [alert, setAlert] = useState<Alert>({ isOpen: false, message: "", variant: "info" });
 
   // Cart hook
   const cart = useOrderCart({ shippingFee });
@@ -46,11 +58,25 @@ export default function CreateSalesOrderPage() {
   const handleSubmit = async () => {
     if (!canSubmit || !selectedCustomer) return;
 
+    // Validate delivery info
+    if (!isPickupOrder && !deliveryAddress.trim()) {
+      setAlert({
+        isOpen: true,
+        title: "Thiếu thông tin",
+        message: "Vui lòng nhập địa chỉ giao hàng.",
+        variant: "warning",
+      });
+      return;
+    }
+
     // Validate credit limit
     if (willExceedLimit) {
-      alert(
-        "Đơn hàng vượt hạn mức công nợ của khách hàng. Vui lòng tăng số tiền trả trước hoặc thay đổi phương thức thanh toán."
-      );
+      setAlert({
+        isOpen: true,
+        title: "Vượt hạn mức công nợ",
+        message: "Đơn hàng vượt hạn mức công nợ của khách hàng. Vui lòng tăng số tiền trả trước hoặc thay đổi phương thức thanh toán.",
+        variant: "warning",
+      });
       return;
     }
 
@@ -58,8 +84,11 @@ export default function CreateSalesOrderPage() {
       customerId: selectedCustomer.id,
       warehouseId: selectedWarehouseId || undefined,
       salesChannel,
-      deliveryAddress: deliveryAddress || undefined,
-      shippingFee,
+      isPickupOrder, // Gửi thông tin lấy ngay vs giao hàng
+      deliveryAddress: !isPickupOrder ? deliveryAddress : undefined,
+      recipientName: !isPickupOrder ? recipientName : undefined,
+      recipientPhone: !isPickupOrder ? recipientPhone : undefined,
+      shippingFee: !isPickupOrder ? shippingFee : 0,
       paymentMethod,
       orderDate: new Date().toISOString().split('T')[0],
       paidAmount: paymentMethod === "credit" || paymentMethod === "installment" ? paidAmount : cart.summary.total,
@@ -75,30 +104,42 @@ export default function CreateSalesOrderPage() {
 
     try {
       const response = await createOrder.mutateAsync(data);
-      cart.clearCart();
-      router.push(`/sales/orders/${response.data.id}`);
+      setAlert({
+        isOpen: true,
+        title: "Thành công",
+        message: "Đơn hàng đã được tạo thành công!",
+        variant: "success",
+      });
+      setTimeout(() => {
+        cart.clearCart();
+        router.push(`/sales/orders/${response.data.id}`);
+      }, 1000);
     } catch (error) {
-      console.error("Failed to create sales order:", error);
+      setAlert({
+        isOpen: true,
+        title: "Lỗi",
+        message: (error as any)?.error.message || "Không thể tạo đơn hàng. Vui lòng thử lại.",
+        variant: "danger",
+      });
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-h-[1000px]">
       {/* Header */}
-      <div>
-        <div className="mb-2 flex items-center gap-2">
-          <Link href="/sales/orders">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
+      <div className="flex items-center justify-between">
+        <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             Tạo Đơn Hàng Mới
           </h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Chọn khách hàng, chọn kho, thêm sản phẩm và hoàn tất đơn hàng
+          </p>
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Chọn khách hàng, chọn kho, thêm sản phẩm và hoàn tất đơn hàng
-        </p>
+        <Button variant="outline" size="ssmm" onClick={() => router.push("/sales/orders")}>
+          <ArrowLeft className="h-5 w-5" />
+          Quay lại
+        </Button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -144,6 +185,7 @@ export default function CreateSalesOrderPage() {
                 onUpdateDiscount={cart.updateDiscount}
                 onUpdateTax={cart.updateTax}
                 warehouseId={selectedWarehouseId || undefined}
+                customerClassification={selectedCustomer.classification}
               />
             </div>
           )}
@@ -156,6 +198,45 @@ export default function CreateSalesOrderPage() {
               </h2>
 
               <div className="space-y-4">
+                {/* Pickup vs Delivery Toggle */}
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Hình thức nhận hàng <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="pickup"
+                        checked={isPickupOrder}
+                        onChange={() => setIsPickupOrder(true)}
+                        className="h-4 w-4"
+                      />
+                      <span className="text-sm text-gray-700 dark:text-gray-300">Lấy ngay (Hoàn thành ngay)</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="delivery"
+                        checked={!isPickupOrder}
+                        onChange={() => setIsPickupOrder(false)}
+                        className="h-4 w-4"
+                      />
+                      <span className="text-sm text-gray-700 dark:text-gray-300">Giao hàng tận nơi</span>
+                    </label>
+                  </div>
+                  {isPickupOrder && (
+                    <p className="mt-2 text-sm text-green-600 dark:text-green-400">
+                      ✓ Đơn sẽ được hoàn thành ngay, trừ tồn kho qua warehouse
+                    </p>
+                  )}
+                  {!isPickupOrder && (
+                    <p className="mt-2 text-sm text-blue-600 dark:text-blue-400">
+                      ✓ Giữ chỗ hàng, chuyển sang trạng thái chờ xử lý
+                    </p>
+                  )}
+                </div>
+
                 {/* Sales Channel */}
                 <div>
                   <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -173,34 +254,67 @@ export default function CreateSalesOrderPage() {
                   </select>
                 </div>
 
-                {/* Delivery Address */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Địa chỉ giao hàng
-                  </label>
-                  <input
-                    type="text"
-                    value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder={selectedCustomer.address || "Nhập địa chỉ giao hàng..."}
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                  />
-                </div>
+                {/* Delivery Details - Show only when not pickup */}
+                {!isPickupOrder && (
+                  <>
+                    {/* Recipient Name */}
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Người nhận hàng
+                      </label>
+                      <input
+                        type="text"
+                        value={recipientName}
+                        onChange={(e) => setRecipientName(e.target.value)}
+                        placeholder={selectedCustomer?.customerName || "Nhập tên người nhận..."}
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
 
-                {/* Shipping Fee */}
-                <div>
-                  <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Phí vận chuyển (VNĐ)
-                  </label>
-                  <input
-                    type="number"
-                    value={shippingFee}
-                    onChange={(e) => setShippingFee(parseFloat(e.target.value) || 0)}
-                    min="0"
-                    step="1000"
-                    className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                  />
-                </div>
+                    {/* Recipient Phone */}
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        SĐT người nhận
+                      </label>
+                      <input
+                        type="tel"
+                        value={recipientPhone}
+                        onChange={(e) => setRecipientPhone(e.target.value)}
+                        placeholder={selectedCustomer?.phone || "Nhập SĐT người nhận..."}
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+
+                    {/* Delivery Address */}
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Địa chỉ giao hàng <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={deliveryAddress}
+                        onChange={(e) => setDeliveryAddress(e.target.value)}
+                        placeholder={selectedCustomer?.address || "Nhập địa chỉ giao hàng..."}
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+
+                    {/* Shipping Fee */}
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Phí vận chuyển (VNĐ)
+                      </label>
+                      <input
+                        type="number"
+                        value={shippingFee}
+                        onChange={(e) => setShippingFee(parseFloat(e.target.value) || 0)}
+                        min="0"
+                        step="1000"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    </div>
+                  </>
+                )}
 
                 {/* Notes */}
                 <div>
@@ -270,6 +384,15 @@ export default function CreateSalesOrderPage() {
           </p>
         </div>
       )}
+
+      {/* Alert Dialog */}
+      <AlertDialog
+        isOpen={alert.isOpen}
+        onClose={() => setAlert({ ...alert, isOpen: false })}
+        title={alert.title}
+        message={alert.message}
+        variant={alert.variant}
+      />
     </div>
   );
 }

@@ -9,9 +9,6 @@ export type TransactionType = "import" | "export" | "transfer" | "disposal" | "s
 // Transaction Status
 export type TransactionStatus = "draft" | "pending" | "approved" | "completed" | "cancelled";
 
-// Transfer Status
-export type TransferStatus = "pending" | "in_transit" | "completed" | "cancelled";
-
 // Stock Transaction
 export interface StockTransaction extends BaseEntity {
   transactionCode: string;
@@ -88,4 +85,76 @@ export interface StockTransactionFilters {
   status?: "draft" | "pending" | "approved" | "completed" | "cancelled";
   fromDate?: string;
   toDate?: string;
+}
+
+export interface QuickAdjustRequest {
+  warehouseId: number;
+  productId: number;
+  adjustmentType: 'disposal' | 'stocktake';
+  quantity: number;
+  actualQuantity?: number;
+  reason: string;
+}
+
+export interface QuickAdjustResponse {
+  transaction: {
+    id: number;
+    transactionCode: string;
+    transactionType: string;
+    status: string;
+  };
+  inventory: {
+    id: number;
+    warehouseId: number;
+    productId: number;
+    quantity: number;
+    reservedQuantity: number;
+  };
+}
+
+export interface StockCardTransaction {
+  id: number;
+  date: string;
+  code: string;
+  type: string;
+  description: string;
+  quantity: number;
+  batchNumber: string | null;
+  balance: number;
+  referenceId: number | null;
+  referenceType: string | null;
+  transactionId: number;
+}
+
+export interface StockCardResponse {
+  product: {
+    id: number;
+    sku: string;
+    productName: string;
+    unit: string;
+  };
+  warehouse: {
+    id: number;
+    warehouseCode: string;
+    warehouseName: string;
+  };
+  openingBalance: number;
+  closingBalance: number;
+  dateRange: {
+    startDate: string;
+    endDate: string;
+  };
+  transactions: StockCardTransaction[];
+  summary: {
+    totalImport: number;
+    totalExport: number;
+    totalDisposal: number;
+    totalStocktake: number;
+    totalTransfer: number;
+  };
+}
+
+export interface UseStockCardOptions {
+  startDate?: string;
+  endDate?: string;
 }

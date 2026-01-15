@@ -238,21 +238,6 @@ export interface ProductionReport {
   }>;
 }
 
-// ========== UTILITY FUNCTIONS ==========
-export const formatCurrencyVND = (value: number | undefined | null): string => {
-  if (value === undefined || value === null) return '0 ₫';
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(Number(value));
-};
-
-export const formatNumber = (value: number | undefined | null): string => {
-  if (value === undefined || value === null) return '0';
-  return new Intl.NumberFormat("vi-VN").format(Number(value));
-};
-
 export const formatPercentage = (value: number | undefined | null, decimals = 1): string => {
   if (value === undefined || value === null) return '0%';
   return `${Number(value).toFixed(decimals)}%`;

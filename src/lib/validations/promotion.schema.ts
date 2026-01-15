@@ -31,74 +31,50 @@ export const promotionProductSchema = z.object({
 export const promotionConditionsSchema = z.any().optional();
 
 // Create Promotion Schema
-export const createPromotionSchema = z
-  .object({
-    promotionCode: z
-      .string()
-      .min(1, "Mã khuyến mãi là bắt buộc")
-      .max(50, "Mã không được quá 50 ký tự")
-      .regex(
-        /^[A-Z0-9-]+$/,
-        "Mã chỉ được chứa chữ in hoa, số và dấu gạch ngang"
-      ),
-    promotionName: z
-      .string()
-      .min(1, "Tên khuyến mãi là bắt buộc")
-      .max(200, "Tên không được quá 200 ký tự"),
-    promotionType: promotionTypeEnum,
-    discountValue: z.number().min(0, "Giá trị giảm phải >= 0"),
-    maxDiscountValue: z.number().min(0).optional(),
-    startDate: z.string().min(1, "Ngày bắt đầu là bắt buộc"),
-    endDate: z.string().min(1, "Ngày kết thúc là bắt buộc"),
-    isRecurring: z.boolean().optional(),
-    applicableTo: applicableToEnum,
-    minOrderValue: z.number().min(0).optional(),
-    minQuantity: z.number().int().min(0).optional(),
-    quantityLimit: z.number().int().positive().optional(),
-    conditions: promotionConditionsSchema,
-    products: z.array(promotionProductSchema).optional(),
-  })
-  .refine(
-    (data) => {
-      // Validate percent discount
-      if (data.promotionType === "percent_discount") {
-        return data.discountValue > 0 && data.discountValue <= 100;
-      }
-      return true;
-    },
-    {
-      message: "Giảm theo % phải từ 0-100",
-      path: ["discountValue"],
-    }
-  )
-  .refine(
-    (data) => {
-      // Validate date range
-      const start = new Date(data.startDate);
-      const end = new Date(data.endDate);
-      return start <= end;
-    },
-    {
-      message: "Ngày kết thúc phải sau ngày bắt đầu",
-      path: ["endDate"],
-    }
-  )
-  .refine(
-    (data) => {
-      // If applicable_to = specific_product, must have products
-      if (
-        data.applicableTo === "specific_product" &&
-        (!data.products || data.products.length === 0)
-      ) {
-        return false;
-      }
-      return true;
-    },
-    {
-      message: "Vui lòng chọn ít nhất 1 sản phẩm",
-      path: ["products"],
-    }
-  );
+export const createPromotionSchema = z.object({
+  promotionCode: z
+    .string()
+    .min(1, "Vui lòng nhập mã khuyến mãi")
+    .max(50, "Mã không được quá 50 ký tự"),
+  promotionName: z
+    .string()
+    .min(1, "Vui lòng nhập tên khuyến mãi")
+    .max(200, "Tên không được quá 200 ký tự"),
+  promotionType: z.enum([
+    "percent_discount",
+    "fixed_discount",
+    "buy_x_get_y",
+    "gift",
+  ]),
+  discountValue: z.number().min(0, "Giá trị giảm phải >= 0"),
+  maxDiscountValue: z.number().optional(),
+  startDate: z.string().min(1, "Vui lòng chọn ngày bắt đầu"),
+  endDate: z.string().min(1, "Vui lòng chọn ngày kết thúc"),
+  isRecurring: z.boolean().optional(),
+  applicableTo: z.enum([
+    "all",
+    "category",
+    "product_group",
+    "specific_product",
+    "customer_group",
+  ]),
+  minOrderValue: z.number().min(0).optional(),
+  minQuantity: z.number().int().min(0).optional(),
+  quantityLimit: z.number().int().positive().optional(),
+  conditions: z.any().optional(),
+  products: z
+    .array(
+      z.object({
+        productId: z.number().int().positive(),
+        discountValueOverride: z.number().optional(),
+        minQuantity: z.number().int().min(1).optional(),
+        giftProductId: z.number().int().positive().optional(),
+        giftQuantity: z.number().int().min(0).optional(),
+        note: z.string().optional(),
+      })
+    )
+    .optional(),
+});
 
 // Update Promotion Schema
 export const updatePromotionSchema = z

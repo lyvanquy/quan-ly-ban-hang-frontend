@@ -6,14 +6,9 @@ import { useCustomer, useUpdateCustomer } from "@/hooks/api";
 import CustomerForm from "@/components/customers/CustomerForm";
 import Button from "@/components/ui/button/Button";
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import type { UpdateCustomerInput } from "@/lib/validations";
 import { ApiResponse, Customer } from "@/types";
 
-/**
- * Edit Customer Page
- * Chỉnh sửa thông tin khách hàng
- */
 export default function EditCustomerPage() {
   const router = useRouter();
   const params = useParams();
@@ -25,17 +20,17 @@ export default function EditCustomerPage() {
 
   const updateCustomer = useUpdateCustomer();
 
-  const handleSubmit = async (data: UpdateCustomerInput) => {
+  const handleSubmit = async (data: UpdateCustomerInput | any) => {
     try {
-      await updateCustomer.mutateAsync({ id: customerId, data });
-      router.push(`/customers/${customerId}`);
+      await updateCustomer.mutateAsync({ id: customerId, data: data as UpdateCustomerInput });
+      router.push(`/customers`);
     } catch (error) {
       console.error("Failed to update customer:", error);
     }
   };
 
   const handleCancel = () => {
-    router.push(`/customers/${customerId}`);
+    router.push("/customers");
   };
 
   if (isLoading) {
@@ -65,20 +60,19 @@ export default function EditCustomerPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <div className="mb-2 flex items-center gap-2">
-          <Link href={`/customers/${customerId}`}>
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
+      <div className="flex items-center justify-between">
+        <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-            Chỉnh Sửa Khách Hàng
+            Chỉnh sửa khách hàng
           </h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Cập nhật thông tin khách hàng: {customer.customerName}
+          </p>
         </div>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Cập nhật thông tin khách hàng: {customer.customerName}
-        </p>
+        <Button variant="outline" size="ssmm" onClick={() => router.push(`/customers/${customerId}`)}>
+          <ArrowLeft className="h-5 w-5" />
+          Quay lại
+        </Button>
       </div>
 
       {/* Form */}

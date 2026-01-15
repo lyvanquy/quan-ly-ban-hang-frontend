@@ -11,16 +11,16 @@ import {
   useStockTransactions,
   useBOMsByProduct,
   useProductionOrders,
-  useSalesOrders,
-  usePromotions,
+  useToggleProductStatus,
 } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Badge from "@/components/ui/badge/Badge";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import { RestockModal, AdjustMinStockLevelModal } from "@/components/material";
 import { InventoryTable } from "@/components/inventory/InventoryTable";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Product, StockTransaction, Bom, ProductionOrder, SalesOrder, Promotion, Inventory, InventoryByProductResponse } from "@/types";
-import { ArrowLeft, Boxes, DollarSign, Edit, FileText, Trash2, Zap } from "lucide-react";
+import { ArrowLeft, Boxes, DollarSign, Edit, FileText, Trash2, Zap, ShoppingCart, Settings, Sun } from "lucide-react";
 import Button from "@/components/ui/button/Button";
 
 export default function ProductDetailPage() {
@@ -29,6 +29,8 @@ export default function ProductDetailPage() {
   const productId = Number(params.id);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = React.useState(false);
   const [isDiscontinueConfirmOpen, setIsDiscontinueConfirmOpen] = React.useState(false);
+  const [isRestockModalOpen, setIsRestockModalOpen] = React.useState(false);
+  const [isAdjustMinStockOpen, setIsAdjustMinStockOpen] = React.useState(false);
 
   const { data: productWrapper, isLoading, error } = useProduct(productId);
   const product = productWrapper?.data as unknown as Product;
@@ -55,28 +57,9 @@ export default function ProductDetailPage() {
     sortOrder: "desc",
   });
   const productionOrders = prodOrdersWrapper?.data as unknown as ProductionOrder[];
-
-  // Thống kê đơn mua
-  const { data: salesOrdersWrapper, isLoading: salesOrdersLoading } = useSalesOrders({});
-  const allSalesOrders = (salesOrdersWrapper?.data as unknown as SalesOrder[]) || [];
-  const salesOrders = allSalesOrders
-    .filter(order => 
-      order.details?.some(detail => detail.productId === productId)
-    )
-    .slice(0, 10); // Take latest 10
-
-  // Promotions hooks - get active promotions only
-  const { data: promotionsWrapper, isLoading: promotionsLoading } = usePromotions({
-    status: 'active',
-    limit: 10,
-  });
-  const allPromotions = (promotionsWrapper?.data as unknown as Promotion[]) || [];
-  // Filter promotions that apply to this product
-  const applicablePromotions = allPromotions.filter(p => 
-    p.applicableTo === 'all' || p.applicableTo === 'specific_product'
-  );
   
   const deleteProduct = useDeleteProduct();
+  const toggleStatus = useToggleProductStatus();
 
   const handleDeleteClick = () => {
     setIsDeleteConfirmOpen(true);
@@ -99,10 +82,11 @@ export default function ProductDetailPage() {
 
   const handleConfirmDiscontinue = async () => {
     try {
-      // TODO: Call API to update product status to 'discontinued'
-      console.log('Discontinue product:', productId);
+      await toggleStatus.mutateAsync({
+        id: productId,
+        newStatus: "discontinued",
+      });
       setIsDiscontinueConfirmOpen(false);
-      // Optionally refresh the page after successful update
     } catch (error) {
       console.error("Ngừng kinh doanh sản phẩm thất bại:", error);
       setIsDiscontinueConfirmOpen(false);
@@ -169,6 +153,26 @@ export default function ProductDetailPage() {
             Quay lại
           </Button>
 
+          {/* Restock Button */}
+          <Can permission="create_purchase_order">
+            <button
+              onClick={() => setIsRestockModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Đặt mua
+            </button>
+          </Can>
+
+          {/* Adjust Min Stock Level Button */}
+          <button
+            onClick={() => setIsAdjustMinStockOpen(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+          >
+            <Settings className="h-4 w-4" />
+            Định mức
+          </button>
+
           {/* Edit Button */}
           <Can permission="update_product">
             <Link href={`/products/${productId}/edit`}>
@@ -227,23 +231,22 @@ export default function ProductDetailPage() {
               onClick={handleDiscontinueClick}
               className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
             >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-              Ngừng kinh doanh
+              <Sun className="h-5 w-5" />
+              Ngừng dùng
             </button>
           )}
 
           {/* Delete Button */}
           <Can permission="delete_product">
-            <button
-              onClick={handleDeleteClick}
+            <Button
+              onClick={() => setIsDeleteConfirmOpen(true)}
               disabled={deleteProduct.isPending}
-              className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed dark:focus:ring-offset-gray-900"
+              variant="danger"
+              size="ssmm"
             >
               <Trash2 className="h-4 w-4" />
               Xóa
-            </button>
+            </Button>
           </Can>
         </div>
       </div>
@@ -1182,204 +1185,6 @@ export default function ProductDetailPage() {
         </div>
       )}
 
-      {/* Sales Statistics Section */}
-      <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-            Thống kê bán hàng
-          </h2>
-          <Link
-            href={`/sales-orders?product=${productId}`}
-            className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-          >
-            Xem tất cả →
-          </Link>
-        </div>
-
-        {salesOrdersLoading ? (
-          <div className="flex h-32 items-center justify-center">
-            <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
-          </div>
-        ) : salesOrders && salesOrders.length > 0 ? (
-          <>
-            {/* Statistics Cards */}
-            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/20">
-                <p className="text-xs font-medium text-blue-600 dark:text-blue-400">Đã bán</p>
-                <p className="mt-1 text-2xl font-bold text-blue-900 dark:text-blue-100">
-                  {salesOrders.length}
-                </p>
-                <p className="text-xs text-blue-600 dark:text-blue-400">đơn hàng</p>
-              </div>
-
-              <div className="rounded-lg bg-green-50 p-4 dark:bg-green-900/20">
-                <p className="text-xs font-medium text-green-600 dark:text-green-400">Doanh thu</p>
-                <p className="mt-1 text-lg font-bold text-green-900 dark:text-green-100 truncate">
-                  {formatCurrency(
-                    salesOrders.reduce((sum, order) => sum + (order.totalAmount - order.discountAmount + order.taxAmount + order.shippingFee), 0)
-                  )}
-                </p>
-              </div>
-
-              <div className="rounded-lg bg-purple-50 p-4 dark:bg-purple-900/20">
-                <p className="text-xs font-medium text-purple-600 dark:text-purple-400">Khách hàng</p>
-                <p className="mt-1 text-2xl font-bold text-purple-900 dark:text-purple-100">
-                  {new Set(salesOrders.map(o => o.customerId)).size}
-                </p>
-              </div>
-
-              <div className="rounded-lg bg-orange-50 p-4 dark:bg-orange-900/20">
-                <p className="text-xs font-medium text-orange-600 dark:text-orange-400">Trung bình/đơn</p>
-                <p className="mt-1 text-lg font-bold text-orange-900 dark:text-orange-100">
-                  {salesOrders.length > 0
-                    ? formatCurrency(
-                        salesOrders.reduce((sum, order) => sum + (order.totalAmount - order.discountAmount + order.taxAmount + order.shippingFee), 0) / salesOrders.length
-                      )
-                    : formatCurrency(0)}
-                </p>
-              </div>
-            </div>
-
-            {/* Recent Sales Table */}
-            <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">
-              <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead className="bg-gray-50 dark:bg-gray-900">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Đơn hàng
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Khách hàng
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Số tiền
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Trạng thái
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
-                  {salesOrders.slice(0, 5).map((order) => {
-                    const getStatusInfo = (status: string): { label: string; color: "gray" | "yellow" | "blue" | "green" | "red" } => {
-                      const info: Record<string, { label: string; color: "gray" | "yellow" | "blue" | "green" | "red" }> = {
-                        pending: { label: "Chờ", color: "yellow" },
-                        approved: { label: "Đã duyệt", color: "blue" },
-                        in_progress: { label: "Đang xử lý", color: "orange" as any },
-                        completed: { label: "Hoàn thành", color: "green" },
-                        cancelled: { label: "Hủy", color: "red" },
-                      };
-                      return info[status] || { label: status, color: "gray" };
-                    };
-
-                    const statusInfo = getStatusInfo(order.orderStatus);
-
-                    return (
-                      <tr key={order.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
-                        <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
-                          <Link href={`/sales-orders/${order.id}`} className="text-blue-600 hover:text-blue-700 dark:text-blue-400">
-                            {order.orderCode}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
-                          {order.customer?.customerName || "N/A"}
-                        </td>
-                        <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
-                          {formatCurrency(order.totalAmount - order.discountAmount + order.taxAmount + order.shippingFee)}
-                        </td>
-                        <td className="px-4 py-3 text-sm">
-                          <Badge color={statusInfo.color}>{statusInfo.label}</Badge>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <div className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center dark:border-gray-700 dark:bg-gray-800/50">
-            <svg
-              className="mx-auto h-12 w-12 text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-              />
-            </svg>
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-              Chưa có đơn hàng nào
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* Active Promotions Section */}
-      {applicablePromotions && applicablePromotions.length > 0 && (
-        <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-              Khuyến mãi đang diễn ra
-            </h2>
-            <Link
-              href="/promotions"
-              className="text-sm font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-            >
-              Quản lý →
-            </Link>
-          </div>
-
-          <div className="space-y-2">
-            {applicablePromotions.slice(0, 5).map((promo: any) => {
-              const daysRemaining = Math.ceil(
-                (new Date(promo.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
-              );
-              const isEndingSoon = daysRemaining <= 7 && daysRemaining > 0;
-
-              const getPromoTypeLabel = (type: string) => {
-                const labels: Record<string, string> = {
-                  percent_discount: "Giảm %",
-                  fixed_discount: "Giảm cố định",
-                  buy_x_get_y: "Mua X tặng Y",
-                  gift: "Tặng quà",
-                };
-                return labels[type] || type;
-              };
-
-              return (
-                <div key={promo.id} className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900 dark:text-white">
-                        {promo.promotionName}
-                      </p>
-                      <p className="text-xs text-gray-600 dark:text-gray-400">
-                        {getPromoTypeLabel(promo.promotionType)} · {formatCurrency(promo.discountValue || 0)}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Badge color="green">Đang chạy</Badge>
-                      {isEndingSoon && (
-                        <Badge color="yellow">Sắp hết</Badge>
-                      )}
-                    </div>
-                  </div>
-                  <p className="mt-2 text-xs text-gray-600 dark:text-gray-400">
-                    Đến {formatDate(promo.endDate, "short")}
-                    {daysRemaining > 0 && ` (${daysRemaining} ngày)`}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Delete Confirmation Dialog */}
       <ConfirmDialog
         isOpen={isDeleteConfirmOpen}
@@ -1403,8 +1208,25 @@ export default function ProductDetailPage() {
           confirmText="Ngừng"
           cancelText="Hủy"
           variant="warning"
-          isLoading={false}
+          isLoading={toggleStatus.isPending}
         />
+
+      {/* Restock Modal */}
+      <RestockModal
+        isOpen={isRestockModalOpen}
+        onClose={() => setIsRestockModalOpen(false)}
+        product={product}
+      />
+
+      {/* Adjust Min Stock Level Modal */}
+      <AdjustMinStockLevelModal
+        isOpen={isAdjustMinStockOpen}
+        onClose={() => setIsAdjustMinStockOpen(false)}
+        product={product}
+        onSuccess={() => {
+          // Refresh product data if needed
+        }}
+      />
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { ApplicableTo, PromotionStatus } from "@/types";
+
 // API Configuration
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api";
 export const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "http://localhost:3000";
@@ -120,9 +122,9 @@ export const CUSTOMER_STATUS_LABELS: Record<string, string> = {
 };
 
 export const CUSTOMER_STATUS_COLORS: Record<string, string> = {
-  active: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
-  inactive: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400",
-  blacklisted: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+  active: "green",
+  inactive: "purple",
+  blacklisted: "gray",
 };
 
 // Gender
@@ -148,7 +150,7 @@ export const ORDER_STATUSES = {
 } as const;
 
 export const ORDER_STATUS_LABELS: Record<string, string> = {
-  pending: "Chờ xác nhận",
+  pending: "Chờ duyệt",
   preparing: "Chuẩn bị hàng",
   delivering: "Đang giao hàng",
   completed: "Hoàn thành",
@@ -324,6 +326,31 @@ export const PROMOTION_TYPE_LABELS: Record<string, string> = {
   fixed_discount: "Giảm giá cố định",
   buy_x_get_y: "Mua X tặng Y",
   gift: "Tặng quà",
+};
+
+export const PROMOTION_STATUS_LABELS: Record<PromotionStatus, string> = {
+  pending: "Chờ duyệt",
+  active: "Đang hoạt động",
+  expired: "Đã hết hạn",
+  cancelled: "Đã hủy",
+};
+
+export const APPLICABLE_TO_LABELS: Record<ApplicableTo, string> = {
+  all: "Tất cả sản phẩm",
+  category: "Theo danh mục",
+  product_group: "Theo nhóm sản phẩm",
+  specific_product: "Sản phẩm cụ thể",
+  customer_group: "Theo nhóm khách hàng",
+};
+
+export const DAYS_OF_WEEK: Record<number, string> = {
+  0: "Chủ nhật",
+  1: "Thứ 2",
+  2: "Thứ 3",
+  3: "Thứ 4",
+  4: "Thứ 5",
+  5: "Thứ 6",
+  6: "Thứ 7",
 };
 
 // Tax Rates

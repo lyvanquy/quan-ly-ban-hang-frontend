@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Create Debt Reconciliation Page
- * Tạo đối chiếu công nợ mới
- */
-
 import React from "react";
 import { useRouter } from "next/navigation";
 import {

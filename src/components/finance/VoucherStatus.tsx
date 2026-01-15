@@ -1,10 +1,6 @@
 "use client";
 
-/**
- * Voucher Status Component
- * Hiển thị trạng thái phiếu chi (approved/pending)
- */
-
+// Voucher Status Component
 import React from "react";
 import type { PaymentVoucher } from "@/types";
 import { CheckCircle, Clock, FileCheck } from "lucide-react";
@@ -29,44 +25,58 @@ export default function VoucherStatus({
   const isApproved = !!voucher.approvedAt;
   const isPosted = voucher.isPosted;
 
-  if (isApproved) {
+  // Chưa duyệt
+  if (!isApproved) {
+    return (
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 ${sizeClasses[size]}`}
+      >
+        <Clock className="h-4 w-4" />
+        {showLabel && "Chờ duyệt"}
+      </span>
+    );
+  }
+
+  // Đã duyệt nhưng chưa ghi sổ
+  if (isApproved && !isPosted) {
     return (
       <div className="inline-flex items-center gap-2">
-        {/* Approved Badge */}
         <span
           className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 ${sizeClasses[size]}`}
         >
           <CheckCircle className="h-4 w-4" />
           {showLabel && "Đã duyệt"}
         </span>
-
-        {/* Posted Badge */}
-        {isPosted && (
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 ${sizeClasses[size]}`}
-          >
-            <FileCheck className="h-4 w-4" />
-            {showLabel && "Đã ghi sổ"}
-          </span>
-        )}
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 ${sizeClasses[size]}`}
+        >
+          <Clock className="h-4 w-4" />
+          {showLabel && "Chờ thanh toán"}
+        </span>
       </div>
     );
   }
 
+  // Đã duyệt + Đã ghi sổ
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300 ${sizeClasses[size]}`}
-    >
-      <Clock className="h-4 w-4" />
-      {showLabel && "Chờ duyệt"}
-    </span>
+    <div className="inline-flex items-center gap-2">
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300 ${sizeClasses[size]}`}
+      >
+        <CheckCircle className="h-4 w-4" />
+        {showLabel && "Đã duyệt"}
+      </span>
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full font-medium bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 ${sizeClasses[size]}`}
+      >
+        <FileCheck className="h-4 w-4" />
+        {showLabel && "Đã ghi sổ"}
+      </span>
+    </div>
   );
 }
 
-/**
- * Voucher Type Badge
- * Hiển thị loại phiếu chi
- */
+// Voucher Type Badge
 interface VoucherTypeBadgeProps {
   voucherType: string;
   size?: "sm" | "md" | "lg";
@@ -110,27 +120,28 @@ export function VoucherTypeBadge({ voucherType, size = "md" }: VoucherTypeBadgeP
   );
 }
 
-/**
- * Payment Method Badge
- * Hiển thị phương thức thanh toán
- */
+// Payment Method Badge
 interface PaymentMethodBadgeProps {
   paymentMethod: string;
   size?: "sm" | "md" | "lg";
+  bankName?: string;
 }
 
 export function PaymentMethodBadge({
   paymentMethod,
   size = "md",
+  bankName,
 }: PaymentMethodBadgeProps) {
-  const methodConfig: Record<string, { label: string; color: string }> = {
+  const methodConfig: Record<string, { label: string; color: string; emoji: string }> = {
     cash: {
       label: "Tiền mặt",
       color: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
+      emoji: "💵",
     },
     transfer: {
       label: "Chuyển khoản",
       color: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+      emoji: "🏦",
     },
   };
 
@@ -138,9 +149,14 @@ export function PaymentMethodBadge({
 
   return (
     <span
-      className={`inline-flex items-center rounded-full font-medium ${config.color} ${sizeClasses[size]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-medium ${config.color} ${sizeClasses[size]}`}
     >
-      {config.label}
+      <span className="text-lg">{config.emoji}</span>
+      {bankName && paymentMethod === 'transfer' && (
+        <span className="text-xs">
+          {bankName}
+        </span>
+      )}
     </span>
   );
 }

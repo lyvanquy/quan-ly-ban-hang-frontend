@@ -18,7 +18,7 @@ import type {
   DisputeReconciliationDto,
   DebtReconciliationFilters,
   DebtReconciliationStatistics,
-} from "@/types/finance.types";
+} from "@/types";
 import { toast } from "react-hot-toast";
 
 // =====================================================

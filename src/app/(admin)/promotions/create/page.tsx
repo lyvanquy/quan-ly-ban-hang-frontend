@@ -1,17 +1,12 @@
 "use client";
 
-/**
- * Create Promotion Page
- * Tạo chương trình khuyến mãi mới
- */
-
 import React from "react";
 import { useRouter } from "next/navigation";
 import { useCreatePromotion } from "@/hooks/api/usePromotions";
 import PromotionForm from "@/components/promotions/PromotionForm";
 import type { CreatePromotionDto } from "@/types";
+import Button from "@/components/ui/button/Button";
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 
 export default function CreatePromotionPage() {
   const router = useRouter();
@@ -33,13 +28,7 @@ export default function CreatePromotionPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Link
-          href="/promotions"
-          className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Link>
+      <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             Tạo Chương Trình Khuyến Mãi
@@ -48,22 +37,23 @@ export default function CreatePromotionPage() {
             Tạo chương trình khuyến mãi, giảm giá cho khách hàng
           </p>
         </div>
+        <Button variant="outline" size="ssmm" onClick={() => router.push("/promotions")}>
+          <ArrowLeft className="h-5 w-5" />
+          Quay lại
+        </Button>
       </div>
 
       {/* Form */}
-      <div className="mx-auto max-w-4xl">
-        <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
-          <PromotionForm
-            onSubmit={handleSubmit}
-            onCancel={handleCancel}
-            loading={createPromotion.isPending}
-          />
-        </div>
+      <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+        <PromotionForm
+          onSubmit={handleSubmit}
+          onCancel={handleCancel}
+          loading={createPromotion.isPending}
+        />
       </div>
 
       {/* Guide */}
-      <div className="mx-auto max-w-4xl">
-        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
+      <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
           <h3 className="font-semibold text-blue-900 dark:text-blue-300">
             Hướng dẫn tạo khuyến mãi
           </h3>
@@ -90,12 +80,10 @@ export default function CreatePromotionPage() {
               • Giới hạn số lượng để tránh thua lỗ khi có quá nhiều đơn hàng áp dụng
             </li>
           </ul>
-        </div>
       </div>
 
       {/* Examples */}
-      <div className="mx-auto max-w-4xl">
-        <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
           <h3 className="font-semibold text-gray-900 dark:text-white">
             Ví dụ cấu hình
           </h3>
@@ -153,6 +141,5 @@ export default function CreatePromotionPage() {
           </div>
         </div>
       </div>
-    </div>
   );
 }

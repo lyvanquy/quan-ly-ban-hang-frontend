@@ -3,7 +3,6 @@
 import React, { memo } from "react";
 import { Product, TransactionItem } from "@/types";
 import { TableCell, TableRow } from "@/components/ui/table";
-import { SimpleDatePicker } from "@/components/form/SimpleDatePicker";
 import { Decimal } from "decimal.js";
 
 interface TransactionItemRowProps {
@@ -140,7 +139,7 @@ export const TransactionItemRow = memo(function TransactionItemRow({
             <input
               type="number"
               min="0"
-              step="1000"
+              step="10"
               value={priceDecimal.toNumber()}
               onChange={(e) =>
                 onUpdateItem(index, {
@@ -170,16 +169,46 @@ export const TransactionItemRow = memo(function TransactionItemRow({
                 : "—"}
             </span>
           ) : (
-            <SimpleDatePicker
-              value={formatDateForInput(item.expiryDate)}
-              onChange={(date) =>
-                onUpdateItem(index, {
-                  expiryDate: date,
-                })
-              }
-              placeholder="Chọn ngày"
-              className="w-40"
-            />
+            <div className="relative w-40 flex items-center gap-2">
+              <input
+                ref={(input) => {
+                  if (input) input.type = 'date';
+                }}
+                type="date"
+                value={formatDateForInput(item.expiryDate)}
+                onChange={(e) =>
+                  onUpdateItem(index, {
+                    expiryDate: e.target.value,
+                  })
+                }
+                onClick={(e) => e.currentTarget.showPicker?.()}
+                className="block flex-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  const input = e.currentTarget.previousElementSibling as HTMLInputElement;
+                  input?.showPicker?.();
+                }}
+                className="flex-shrink-0 p-1.5 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+                title="Chọn ngày"
+              >
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
+                </svg>
+              </button>
+            </div>
           )}
         </TableCell>
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -13,9 +13,29 @@ import {
 } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Badge from "@/components/ui/badge/Badge";
-import { InventoryTable } from "@/components/inventory/InventoryTable";
-import { Inventory, StockTransaction, Warehouse, WarehouseStatistics, WarehouseType } from "@/types";
+import { InventoryTableByWarehouse } from "@/components/inventory";
+import { InventoryByWarehouseResponse, StockTransaction, Warehouse, WarehouseStatistics, WarehouseType } from "@/types";
 import type { ApexOptions } from "apexcharts";
+import { formatCurrency } from "@/lib/utils";
+import {
+  ArrowLeft,
+  Edit2,
+  Trash2,
+  Package,
+  BarChart3,
+  DollarSign,
+  Activity,
+  Mail,
+  Phone,
+  FileText,
+  Download,
+  Upload,
+  Edit,
+  CheckSquare,
+  Share2,
+} from "lucide-react";
+import Button from "@/components/ui/button/Button";
+import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -23,13 +43,14 @@ export default function WarehouseDetailPage() {
   const router = useRouter();
   const params = useParams();
   const warehouseId = Number(params.id);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const { data: responseWrapper, isLoading, error } = useWarehouse(warehouseId);
   const response = responseWrapper?.data as unknown as Warehouse;
   const { data: statsResponseWrapper, isLoading: statsLoading } = useWarehouseStatistics(warehouseId);
   const statsResponse = statsResponseWrapper?.data as unknown as WarehouseStatistics;
   const { data: inventoryResponseWrapper, isLoading: inventoryLoading } = useInventoryByWarehouse(warehouseId);
-  const inventoryResponse = inventoryResponseWrapper?.data as unknown as Inventory[];
+  const inventoryResponse = inventoryResponseWrapper?.data as unknown as InventoryByWarehouseResponse[];
   const { data: transactionsResponseWrapper, isLoading: transactionsLoading } = useStockTransactions({
     warehouseId: warehouseId,
     limit: 10,
@@ -39,16 +60,21 @@ export default function WarehouseDetailPage() {
   const transactionsResponse = transactionsResponseWrapper?.data as unknown as StockTransaction[];
   const deleteWarehouse = useDeleteWarehouse();
 
-  const handleDelete = async () => {
-    if (!response) return;
+  const handleDeleteClick = () => {
+    setIsDeleteDialogOpen(true);
+  };
 
-    if (window.confirm(`Bạn có chắc chắn muốn xóa kho "${response.warehouseName}"?`)) {
-      try {
-        await deleteWarehouse.mutateAsync(warehouseId);
-        router.push("/warehouses");
-      } catch (error) {
-        console.error("Xóa kho không thành công:", error);
-      }
+  const closeDeleteDialog = () => {
+    setIsDeleteDialogOpen(false);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!response) return;
+    try {
+      await deleteWarehouse.mutateAsync(warehouseId);
+      router.push("/warehouses");
+    } catch (error) {} finally {
+      setIsDeleteDialogOpen(false);
     }
   };
 
@@ -213,53 +239,56 @@ export default function WarehouseDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Link
-            href="/warehouses"
-            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M10 19l-7-7m0 0l7-7m-7 7h18"
-              />
-            </svg>
+          <Button
+              onClick={() => router.push(`/warehouses/${warehouse.id}/edit`)}
+              size="ssmm"
+              variant="outline"
+            >
+            <ArrowLeft className="h-5 w-5" />
             Quay lại
-          </Link>
+          </Button>
+
+          <Can permission="create_stock_transactions">
+            <Button
+              onClick={() => router.push(`/inventory/transactions/create/stocktake?warehouse=${warehouseId}`)}
+              size="ssmm"
+              variant="success"
+            >
+              <CheckSquare className="h-5 w-5" />
+              Kiểm kê kho
+            </Button>
+          </Can>
+
+          <Can permission="create_stock_transfers">
+            <Button
+              onClick={() => router.push(`/inventory/stock-transfer/create?warehouse=${warehouseId}`)}
+              size="ssmm"
+              variant="warning"
+            >
+              <Share2 className="h-5 w-5" />
+              Chuyển kho
+            </Button>
+          </Can>
 
           <Can permission="update_warehouse">
-            <Link
-              href={`/warehouses/${warehouseId}/edit`}
-              className="inline-flex items-center gap-2 rounded-lg bg-yellow-600 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-yellow-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+            <Button
+              onClick={() => router.push(`/warehouses/${warehouse.id}/edit`)}
+              size="ssmm"
             >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                />
-              </svg>
+              <Edit className="h-5 w-5" />
               Chỉnh sửa
-            </Link>
+            </Button>
           </Can>
 
           <Can permission="delete_warehouse">
-            <button
-              onClick={handleDelete}
-              className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900"
+            <Button
+              onClick={handleDeleteClick}
+              variant="danger"
+              size="ssmm"
             >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                />
-              </svg>
+              <Trash2 className="h-5 w-5" />
               Xóa
-            </button>
+            </Button>
           </Can>
         </div>
       </div>
@@ -279,19 +308,7 @@ export default function WarehouseDetailPage() {
                 </p>
               </div>
               <div className="rounded-full bg-blue-100 p-3 dark:bg-blue-900/30">
-                <svg
-                  className="h-8 w-8 text-blue-600 dark:text-blue-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                  />
-                </svg>
+                <Package className="h-8 w-8 text-blue-600 dark:text-blue-400" />
               </div>
             </div>
           </div>
@@ -311,55 +328,27 @@ export default function WarehouseDetailPage() {
                 </p>
               </div>
               <div className="rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-                <svg
-                  className="h-8 w-8 text-green-600 dark:text-green-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
-                </svg>
+                <BarChart3 className="h-8 w-8 text-green-600 dark:text-green-400" />
               </div>
             </div>
           </div>
 
-          {/* Capacity Utilization */}
+          {/* Total Inventory Value */}
           <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-800">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  Tỷ lệ sử dụng
+                  Giá trị tồn kho
                 </p>
                 <p className="mt-2 text-3xl font-bold text-gray-900 dark:text-white">
-                  {stats.capacity.utilizationPercent !== null
-                    ? `${stats.capacity.utilizationPercent.toFixed(1)}%`
-                    : "—"}
+                  {formatCurrency(stats.inventory.totalValue)}
                 </p>
-                {stats.capacity.total && (
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    {stats.capacity.used.toLocaleString()} / {stats.capacity.total.toLocaleString()}
-                  </p>
-                )}
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Tổng giá trị hàng tồn
+                </p>
               </div>
-              <div className="rounded-full bg-purple-100 p-3 dark:bg-purple-900/30">
-                <svg
-                  className="h-8 w-8 text-purple-600 dark:text-purple-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                  />
-                </svg>
+              <div className="rounded-full bg-red-100 p-3 dark:bg-red-900/30">
+                <DollarSign className="h-8 w-8 text-red-600 dark:text-red-400" />
               </div>
             </div>
           </div>
@@ -379,19 +368,7 @@ export default function WarehouseDetailPage() {
                 </p>
               </div>
               <div className="rounded-full bg-orange-100 p-3 dark:bg-orange-900/30">
-                <svg
-                  className="h-8 w-8 text-orange-600 dark:text-orange-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"
-                  />
-                </svg>
+                <Activity className="h-8 w-8 text-orange-600 dark:text-orange-400" />
               </div>
             </div>
           </div>
@@ -495,24 +472,25 @@ export default function WarehouseDetailPage() {
                   </div>
                 )}
                 <div className="flex-1">
-                  <div className="font-semibold text-gray-900 dark:text-white">
-                    {warehouse.manager.fullName}
+                  <div className="font-semibold text-blue-600 dark:text-blue-300">
+                    <Link
+                      href={`/users/${warehouse.manager.id}`}
+                      className="hover:underline"
+                    >
+                      {warehouse.manager.fullName}
+                    </Link>
                   </div>
                   <div className="mt-1 space-y-1 text-sm text-gray-500 dark:text-gray-400">
                     <div>Mã NV: {warehouse.manager.employeeCode}</div>
                     {warehouse.manager.email && (
                       <div className="flex items-center gap-1">
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                        </svg>
+                        <Mail className="h-4 w-4" />
                         {warehouse.manager.email}
                       </div>
                     )}
                     {warehouse.manager.phone && (
                       <div className="flex items-center gap-1">
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                        </svg>
+                        <Phone className="h-4 w-4" />
                         {warehouse.manager.phone}
                       </div>
                     )}
@@ -543,10 +521,9 @@ export default function WarehouseDetailPage() {
                 Xem tất cả →
               </Link>
             </div>
-            <InventoryTable
+            <InventoryTableByWarehouse
               inventory={inventoryResponse || []}
               isLoading={inventoryLoading}
-              showWarehouse={false}
             />
           </div>
 
@@ -617,19 +594,7 @@ export default function WarehouseDetailPage() {
               </div>
             ) : (
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-8 text-center dark:border-gray-700 dark:bg-gray-800/50">
-                <svg
-                  className="mx-auto h-12 w-12 text-gray-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                  />
-                </svg>
+                <FileText className="mx-auto h-12 w-12 text-gray-400" />
                 <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                   Chưa có giao dịch nào
                 </p>
@@ -685,10 +650,6 @@ export default function WarehouseDetailPage() {
                     : "—"}
                 </dd>
               </div>
-              <div>
-                <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">ID</dt>
-                <dd className="mt-1 text-sm text-gray-900 dark:text-white">{warehouse.id}</dd>
-              </div>
             </div>
           </div>
 
@@ -702,63 +663,40 @@ export default function WarehouseDetailPage() {
                 href={`/inventory/warehouse/${warehouseId}`}
                 className="flex w-full items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
               >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
-                  />
-                </svg>
+                <Package className="h-5 w-5" />
                 Xem tồn kho
               </Link>
               <Link
                 href={`/inventory/transactions/create/import?warehouse=${warehouseId}`}
                 className="flex w-full items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
               >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
+                <Download className="h-5 w-5" />
                 Nhập kho
               </Link>
               <Link
                 href={`/inventory/transactions/create/export?warehouse=${warehouseId}`}
                 className="flex w-full items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
               >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M20 12H4"
-                  />
-                </svg>
+                <Upload className="h-5 w-5" />
                 Xuất kho
               </Link>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={closeDeleteDialog}
+        onConfirm={handleConfirmDelete}
+        title="Xóa kho hàng"
+        message={`Bạn có chắc chắn muốn xóa kho hàng "${response?.warehouseName}"? Hành động này không thể hoàn tác.`}
+        confirmText="Xóa"
+        cancelText="Hủy"
+        variant="danger"
+        isLoading={deleteWarehouse.isPending}
+      />
     </div>
   );
 }

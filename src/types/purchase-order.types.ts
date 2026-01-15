@@ -42,3 +42,10 @@ export interface PurchaseOrderDetail extends BaseEntity {
   totalPrice: number;
   notes?: string;
 }
+
+export interface POCard {
+  pending: number;
+  approved: number;
+  received: number;
+  cancelled: number;
+}

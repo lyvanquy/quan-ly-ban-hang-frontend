@@ -30,6 +30,7 @@ export default function ImportTransactionPage() {
   const createImport = useCreateImportTransaction();
 
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const warehouses = warehousesResponse?.data as unknown as Warehouse[] || [];
   const allProducts = productsResponse?.data as unknown as Product[] || [];
@@ -55,9 +56,11 @@ export default function ImportTransactionPage() {
     },
   });
 
-  // Điền trước biểu mẫu khi dữ liệu đơn đặt hàng được tải
+  // Điền trước biểu mẫu khi dữ liệu đơn đặt hàng được tải - chỉ fill một lần
   useEffect(() => {
-    if (po && poId) {
+    console.log("useEffect triggered - po:", !!po, "poId:", poId, "isInitialized:", isInitialized);
+    if (po && poId && !isInitialized) {
+      console.log("Filling form with PO data");
       setValue("warehouseId", po.warehouseId);
 
       const poDetails = po.details?.map((d: any) => ({
@@ -69,6 +72,7 @@ export default function ImportTransactionPage() {
         notes: d.notes || "",
       })) || [];
 
+      console.log("poDetails from PO:", poDetails);
       setValue("details", poDetails);
 
       setValue("referenceType", "purchase_order");
@@ -77,12 +81,20 @@ export default function ImportTransactionPage() {
       setValue("reason", `Nhập từ PO ${po.poCode}`);
 
       setValue("notes", po.notes);
+      
+      setIsInitialized(true);
+      console.log("Form filled and isInitialized set to true");
     }
-  }, [po, poId, setValue]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poId, isInitialized]);
 
   const details = watch("details");
   const referenceType = watch("referenceType");
   const warehouseId = watch("warehouseId");
+
+  useEffect(() => {
+    console.log("WATCH - details updated:", details.length, details);
+  }, [details]);
 
   const handleAddProduct = (productId: number) => {
     const product = allProducts.find((p) => p.id === productId);
@@ -114,9 +126,14 @@ export default function ImportTransactionPage() {
   };
 
   const handleUpdateItem = (index: number, updates: any) => {
+    console.log("handleUpdateItem called - index:", index, "updates:", updates, "current details length:", details.length);
     const updated = [...details];
+    console.log("updated array before merge:", updated.length);
     updated[index] = { ...updated[index], ...updates };
+    console.log("updated array after merge:", updated.length);
+    console.log("full updated array:", updated);
     setValue("details", updated);
+    console.log("after setValue");
   };
 
 
@@ -427,7 +444,11 @@ export default function ImportTransactionPage() {
         </div>
 
         {/* Items Table - Full Width */}
-        {details.length > 0 && (
+        {poLoading ? (
+          <div className="rounded-lg border border-blue-200 bg-blue-50 p-6 dark:border-blue-900 dark:bg-blue-900/30">
+            <p className="text-sm text-blue-700 dark:text-blue-300">⏳ Đang tải dữ liệu sản phẩm từ đơn đặt hàng...</p>
+          </div>
+        ) : details.length > 0 && (
           <div className="rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
             <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
               <div className="flex items-center justify-between">

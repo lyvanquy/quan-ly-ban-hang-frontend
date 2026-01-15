@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSupplier, useDeleteSupplier, useSupplierProducts, useSupplierPurchaseOrders, useSupplierPaymentVouchers } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Badge from "@/components/ui/badge/Badge";
-import { MapPin, FileText, Trash2, DollarSign, ArrowLeft, Edit } from "lucide-react";
+import { MapPin, FileText, Trash2, DollarSign, ArrowLeft, Edit, ShoppingCart, Receipt } from "lucide-react";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { Supplier, Product, PurchaseOrder, PaymentVoucher } from "@/types";
 import { formatCurrency } from "@/lib/utils";
@@ -53,9 +53,7 @@ export default function SupplierDetailPage() {
     try {
       await deleteSupplier.mutateAsync(supplierId);
       router.push("/suppliers");
-    } catch (error) {
-      console.error("Delete error:", error);
-    }
+    } catch (error) {}
   };
 
   return (
@@ -69,21 +67,48 @@ export default function SupplierDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="ssm" onClick={() => router.push("/suppliers")}>
+          <Button variant="outline" size="ssmm" onClick={() => router.back()}>
               <ArrowLeft className="h-5 w-5"  />
               Quay lại
           </Button>
 
+          <Can permission="create_purchase_order">
+            <Button 
+              variant="primary" 
+              size="ssmm" 
+              onClick={() => router.push(`/purchase-orders/create?supplier_id=${supplierId}`)}
+              title="Tạo đơn mua mới với NCC này"
+            >
+                <ShoppingCart className="h-5 w-5"  />
+                Tạo đơn mua
+            </Button>
+          </Can>
+
+          <Can permission="create_payment_voucher">
+            <Button 
+              variant="success" 
+              size="ssmm" 
+              onClick={() => router.push(`/payment-vouchers/create?supplier_id=${supplierId}`)}
+              title="Tạo phiếu chi để trả nợ"
+            >
+                <Receipt className="h-5 w-5"  />
+                Thanh toán nợ
+            </Button>
+          </Can>
 
           <Can permission="update_supplier">
-            <Button variant="primary" size="ssm" onClick={() => router.push(`/suppliers/${supplierId}/edit`)}>
+            <Button 
+              variant="primary" 
+              size="ssmm" 
+              onClick={() => router.push(`/suppliers/${supplierId}/edit`)}
+            >
                 <Edit className="h-5 w-5"  />
                 Sửa thông tin
             </Button>
           </Can>
 
           <Can permission="delete_supplier">
-            <Button variant="danger" size="ssm" onClick={() => setShowDeleteDialog(true)}>
+            <Button variant="danger" size="ssmm" onClick={() => setShowDeleteDialog(true)}>
                 <Trash2 className="h-5 w-5" />
                 Xóa
             </Button>

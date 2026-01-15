@@ -1,5 +1,6 @@
 import type { BaseEntity } from "./common.types";
 import type { Customer } from "./customer.types";
+import { PaymentReceipt } from "./finance.types";
 import type { Product } from "./product.types";
 import type { User } from "./user.types";
 import type { Warehouse } from "./warehouse.types";
@@ -96,28 +97,16 @@ export interface Delivery extends BaseEntity {
   settledAt?: string;
 }
 
-// Payment Receipt
-export interface PaymentReceipt extends BaseEntity {
-  receiptCode: string;
-  orderId: number;
-  order?: SalesOrder;
-  customerId: number;
-  customer?: Customer;
-  paymentDate: string;
-  amount: number;
-  paymentMethod: PaymentMethod;
-  notes?: string;
-  createdBy: number;
-  creator?: User;
-}
-
 // Create Sales Order DTO
 export interface CreateSalesOrderDto {
   customerId: number;
   warehouseId?: number;
   orderDate?: string;
   salesChannel: SalesChannel;
+  isPickupOrder?: boolean; // true = lấy ngay (completed), false = giao hàng (pending)
   deliveryAddress?: string;
+  recipientName?: string;
+  recipientPhone?: string;
   shippingFee?: number;
   paymentMethod: PaymentMethod;
   paidAmount?: number;
@@ -184,7 +173,6 @@ export interface SalesOrderFilters {
   toDate?: string;
   warehouseId?: number;
   createdBy?: number;
-  search?: string;
 }
 
 // Order Summary (cho cart/checkout)

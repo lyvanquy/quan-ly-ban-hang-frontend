@@ -58,7 +58,7 @@ export function useRolePermissions(roleId: number, enabled = true) {
 }
 
 // Get All Permissions
-export function usePermissions() {
+export function useApiPermissions() {
   return useQuery({
     queryKey: ["permissions"],
     queryFn: async () => {

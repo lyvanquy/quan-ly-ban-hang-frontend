@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSupplier, useUpdateSupplier } from "@/hooks/api";
 import Button from "@/components/ui/button/Button";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Save } from "lucide-react";
 import { supplierSchema, type SupplierFormData } from "@/lib/validations/supplier.schema";
 import { Supplier } from "@/types";
 
@@ -320,16 +320,18 @@ export default function EditSupplierPage() {
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3">
-          <Link
-            href="/suppliers"
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          <Button
+            onClick={() => router.push('/suppliers')}
+            variant="outline"
+            size="sm"
           >
             Hủy
-          </Link>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+            variant="primary"
+            size="sm"
           >
             {isSubmitting ? (
               <>
@@ -338,23 +340,11 @@ export default function EditSupplierPage() {
               </>
             ) : (
               <>
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+                <Save className="h-4 w-4" />
                 Cập nhật
               </>
             )}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Debt Reconciliation List Page
- * Danh sách đối chiếu công nợ
- */
-
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -16,7 +11,7 @@ import {
   useConfirmReconciliation,
   useDisputeReconciliation,
 } from "@/hooks/api/useDebtReconciliation";
-import type { ReconciliationType, ReconciliationStatus } from "@/types";
+import type { ReconciliationType, ReconciliationStatusType } from "@/types";
 import ReconciliationStatus, {
   ReconciliationTypeBadge,
   EntityTypeBadge,
@@ -27,7 +22,6 @@ import {
   Plus,
   Search,
   Filter,
-  Calendar,
   FileText,
   CheckCircle,
   AlertTriangle,
@@ -45,7 +39,7 @@ export default function DebtReconciliationPage() {
   // Filters State
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState<ReconciliationType | "all">("all");
-  const [statusFilter, setStatusFilter] = useState<ReconciliationStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<ReconciliationStatusType | "all">("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 

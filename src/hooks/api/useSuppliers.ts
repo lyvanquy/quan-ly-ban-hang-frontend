@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
-import type { Supplier, ApiResponse, PaginationParams } from "@/types";
+import type { Supplier, ApiResponse, PaginationParams, SupplierCards } from "@/types";
 import { toast } from "react-hot-toast";
 import { SupplierFilterData, SupplierFormData } from "@/lib/validations";
 
@@ -19,7 +19,7 @@ export function useSuppliers(params?: SupplierFilterData & PaginationParams) {
   return useQuery({
     queryKey: supplierKeys.list(params),
     queryFn: async () => {
-      const response = await api.get<ApiResponse<Supplier[]>>("/suppliers", {
+      const response = await api.get<ApiResponse<Supplier[]> & { cards: SupplierCards }>("/suppliers", {
         params,
       });
       return response;
@@ -33,18 +33,6 @@ export function useSupplier(id: number, enabled = true) {
     queryKey: supplierKeys.detail(id),
     queryFn: async () => {
       const response = await api.get<ApiResponse<Supplier>>(`/suppliers/${id}`);
-      return response;
-    },
-    enabled: enabled && !!id,
-  });
-}
-
-// Get Supplier Statistics
-export function useSupplierStatistics(id: number, enabled = true) {
-  return useQuery({
-    queryKey: supplierKeys.statistics(id),
-    queryFn: async () => {
-      const response = await api.get<ApiResponse<any>>(`/suppliers/${id}/statistics`);
       return response;
     },
     enabled: enabled && !!id,
@@ -111,7 +99,7 @@ export function useDeleteSupplier() {
   return useMutation({
     mutationFn: async (id: number) => {
       const response = await api.delete<ApiResponse<void>>(`/suppliers/${id}`);
-      return response;
+      return response.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: supplierKeys.lists() });

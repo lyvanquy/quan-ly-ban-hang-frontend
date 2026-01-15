@@ -2,15 +2,15 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import toast from "react-hot-toast";
 import type {
-  Customer,
   CreateCustomerDto,
   UpdateCustomerDto,
   UpdateCreditLimitDto,
   UpdateCustomerStatusDto,
   CustomerFilters,
-  CustomerDebtInfo,
-  CustomerOrderHistory,
+  PaginationParams,
+  Customer,
   ApiResponse,
+  CustomerCard,
 } from "@/types";
 
 // Query Keys
@@ -26,11 +26,13 @@ export const CUSTOMER_KEYS = {
 };
 
 // Get all customers
-export function useCustomers(filters?: CustomerFilters) {
+export function useCustomers(params?: CustomerFilters & PaginationParams) {
   return useQuery({
-    queryKey: CUSTOMER_KEYS.list(filters),
+    queryKey: CUSTOMER_KEYS.list(params),
     queryFn: async () => {
-      const response = await api.get("/customers", { params: filters });
+      const response = await api.get<ApiResponse<Customer[]> & { cards: CustomerCard }>("/customers", { 
+        params 
+      });
       return response;
     },
   });
@@ -41,7 +43,7 @@ export function useCustomer(id: number, enabled = true) {
   return useQuery({
     queryKey: CUSTOMER_KEYS.detail(id),
     queryFn: async () => {
-      const response = await api.get(`/customers/${id}`);
+      const response = await api.get<ApiResponse<Customer>>(`/customers/${id}`);
       return response;
     },
     enabled: enabled && !!id,
@@ -91,15 +93,15 @@ export function useCreateCustomer() {
 
   return useMutation({
     mutationFn: async (data: CreateCustomerDto) => {
-      const response = await api.post("/customers", data);
-      return response;
+      const response = await api.post<ApiResponse<Customer>>("/customers", data);
+      return response.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: CUSTOMER_KEYS.lists() });
       toast.success("Tạo khách hàng thành công!");
     },
     onError: (error: any) => {
-      toast.error(error?.message || "Không thể tạo khách hàng");
+      toast.error(error?.error.message || "Không thể tạo khách hàng");
     },
   });
 }

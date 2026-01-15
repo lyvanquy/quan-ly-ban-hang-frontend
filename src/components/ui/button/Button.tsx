@@ -2,8 +2,8 @@ import React, { ReactNode } from "react";
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode; 
-  size?: "ssm" | "smm" | "sm" | "md"; 
-  variant?: "primary" | "outline" | "danger" | "warning" | "success" | "secondary" | "ghost" | "link" | "gradient" | "soft" | "dark"; 
+  size?: "sss" | "ssm" | "ssmm" | "smm" | "sm" | "md" | "normal"; 
+  variant?: "primary" | "outline" | "outlineWarning" | "danger" | "warning" | "success" | "secondary" | "ghost" | "link" | "gradient" | "soft" | "dark" | "normal"; 
   startIcon?: ReactNode; 
   endIcon?: ReactNode; 
   isLoading?: boolean;
@@ -22,12 +22,17 @@ const Button: React.FC<ButtonProps> = ({
   type = "button",
   ...rest
 }) => {
+  // Filter out any non-standard button attributes that React doesn't recognize
+  const { loading, ...safeRest } = rest as any;
   // Size Classes
   const sizeClasses = {
+    sss: "px-4 py-1 text-sm",
     ssm: "px-4 py-2 text-sm",
+    ssmm: "px-4 py-2.25 text-sm",
     smm: "px-4 py-2.5 text-sm",
     sm: "px-4 py-3 text-sm",
     md: "px-5 py-3.5 text-sm",
+    normal: "",
   };
 
   // Variant Classes
@@ -36,6 +41,8 @@ const Button: React.FC<ButtonProps> = ({
       "bg-brand-500 text-white shadow-theme-xs hover:bg-brand-600 disabled:bg-brand-300",
     outline:
       "bg-white text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-400 dark:ring-gray-700 dark:hover:bg-white/[0.03] dark:hover:text-gray-300",
+    outlineWarning:
+      "inline-flex items-center gap-2 rounded-lg border border-orange-300 bg-orange-50 font-medium text-orange-700 hover:bg-orange-100 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 dark:border-orange-800 dark:bg-orange-900/20 dark:text-orange-400 dark:hover:bg-orange-900/30",
     danger:
       "bg-red-600 text-white shadow-theme-xs hover:bg-red-700 disabled:bg-red-300",
     warning:
@@ -54,6 +61,8 @@ const Button: React.FC<ButtonProps> = ({
       "bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:bg-brand-25 dark:bg-brand-900/20 dark:text-brand-400 dark:hover:bg-brand-900/30",
     dark:
       "bg-gray-900 text-white shadow-theme-xs hover:bg-gray-800 disabled:bg-gray-400 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-gray-200",
+    normal: 
+      ""
   };
 
   const isDisabled = disabled || isLoading;
@@ -68,7 +77,7 @@ const Button: React.FC<ButtonProps> = ({
       }`}
       onClick={onClick}
       disabled={isDisabled}
-      {...rest}
+      {...safeRest}
     >
       {isLoading && (
         <svg

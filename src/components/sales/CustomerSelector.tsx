@@ -1,10 +1,8 @@
 "use client";
 
-/**
- * Customer Selector Component
- * Component để search và chọn khách hàng khi tạo đơn hàng
- * Hiển thị thông tin công nợ và cảnh báo nếu vượt hạn mức
- */
+// Customer Selector Component
+// Component để search và chọn khách hàng khi tạo đơn hàng
+// Hiển thị thông tin công nợ và cảnh báo nếu vượt hạn mức
 
 import React, { useState, useMemo } from "react";
 import { useCustomers } from "@/hooks/api";

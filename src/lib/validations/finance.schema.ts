@@ -2,39 +2,31 @@ import { z } from "zod";
 
 // Payment Receipt Schema (Phiếu thu)
 export const paymentReceiptSchema = z.object({
-  receipt_code: z
-    .string()
-    .min(1, "Mã phiếu thu là bắt buộc")
-    .max(50, "Mã phiếu thu không được quá 50 ký tự"),
-  customer_id: z.number().int().positive("Vui lòng chọn khách hàng").optional(),
-  sales_order_id: z.number().int().positive("Vui lòng chọn đơn hàng").optional(),
-  receipt_date: z.string().min(1, "Ngày thu là bắt buộc"),
-  amount: z.number().positive("Số tiền phải lớn hơn 0"),
-  payment_method: z.enum(["cash", "bank_transfer", "credit", "cod"])
-    .refine((val) => !!val, { message: "Phương thức thanh toán là bắt buộc" })
-  ,
-  receipt_type: z.enum(["order_payment", "deposit", "refund", "other"])
+  receiptType: z.enum(["sales", "debt_collection", "refund", "other"])
     .refine((val) => !!val, { message: "Loại phiếu thu là bắt buộc" })
   ,
-  notes: z.string().max(500, "Ghi chú không được quá 500 ký tự").optional(),
+  customerId: z.number().int().positive("Vui lòng chọn khách hàng").optional(),
+  orderId: z.number().int().optional(),
+  amount: z.number().min(0.01, "Số tiền phải lớn hơn 0"),
+  paymentMethod: z.enum(["cash", "transfer", "card"])
+    .refine((val) => !!val, { message: "Phương thức thanh toán là bắt buộc" }),
+  bankName: z.string().optional(),
+  transactionReference: z.string().optional(),  
+  receiptDate: z.string().min(1, "Vui lòng chọn ngày thu"),
+  notes: z.string().optional(),
 });
 
 // Payment Voucher Schema (Phiếu chi)
 export const paymentVoucherSchema = z.object({
-  voucher_code: z
-    .string()
-    .min(1, "Mã phiếu chi là bắt buộc")
-    .max(50, "Mã phiếu chi không được quá 50 ký tự"),
-  supplier_id: z.number().int().positive("Vui lòng chọn nhà cung cấp").optional(),
-  purchase_order_id: z.number().int().positive("Vui lòng chọn đơn đặt hàng").optional(),
-  voucher_date: z.string().min(1, "Ngày chi là bắt buộc"),
-  amount: z.number().positive("Số tiền phải lớn hơn 0"),
-  payment_method: z.enum(["cash", "bank_transfer", "check"])
-    .refine((val) => !!val, { message: "Phương thức thanh toán là bắt buộc" })
-  ,
-  voucher_type: z.enum(["purchase_payment", "salary", "expense", "tax", "other"])
+  voucherType: z.enum(["operating_cost", "supplier_payment", "refund", "salary",  "other"])
     .refine((val) => !!val, { message: "Loại phiếu chi là bắt buộc" })
     ,
+  supplierId: z.number().int().positive("Vui lòng chọn nhà cung cấp").optional(),
+  expenseAccount: z.string().optional(),
+  amount: z.number().positive("Số tiền phải lớn hơn 0"),
+  paymentMethod: z.enum(["cash", "transfer"]),
+  bankName: z.string().optional(),
+  paymentDate: z.string().min(1, "Vui lòng chọn ngày chi"),
   notes: z.string().max(500, "Ghi chú không được quá 500 ký tự").optional(),
 });
 

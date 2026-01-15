@@ -1,39 +1,23 @@
 "use client";
 
-/**
- * Voucher Form Component
- * Form tạo/sửa phiếu chi
- */
-
 import React, { useState, useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import type { CreatePaymentVoucherDto, VoucherType, VoucherPaymentMethod } from "@/types";
+import type { Supplier } from "@/types";
 import { useSuppliers } from "@/hooks/api";
 import Button from "@/components/ui/button/Button";
-import { Calendar, DollarSign, FileText, Building2, CreditCard } from "lucide-react";
+import SearchableSelect from "@/components/ui/SearchableSelect";
+import { FormDatePicker } from "@/components/form/FormDatePicker";
+import { DollarSign, FileText, Building2, X } from "lucide-react";
 import { format } from "date-fns";
-
-// Validation Schema
-const voucherSchema = z.object({
-  voucherType: z.enum(["salary", "operating_cost", "supplier_payment", "refund", "other"]),
-  supplierId: z.number().optional(),
-  expenseAccount: z.string().optional(),
-  amount: z.number().min(0.01, "Số tiền phải lớn hơn 0"),
-  paymentMethod: z.enum(["cash", "transfer"]),
-  bankName: z.string().optional(),
-  paymentDate: z.string().min(1, "Vui lòng chọn ngày chi"),
-  notes: z.string().optional(),
-});
-
-type VoucherFormData = z.infer<typeof voucherSchema>;
+import { paymentVoucherSchema, type PaymentVoucherFormData } from "@/lib/validations";
 
 interface VoucherFormProps {
-  initialData?: Partial<CreatePaymentVoucherDto>;
-  onSubmit: (data: CreatePaymentVoucherDto) => void | Promise<void>;
+  initialData?: Partial<PaymentVoucherFormData>;
+  onSubmit: (data: PaymentVoucherFormData) => void | Promise<void>;
   onCancel?: () => void;
   loading?: boolean;
+  isEdit?: boolean;
 }
 
 export default function VoucherForm({
@@ -41,6 +25,7 @@ export default function VoucherForm({
   onSubmit,
   onCancel,
   loading = false,
+  isEdit = false,
 }: VoucherFormProps) {
   const [showBankFields, setShowBankFields] = useState(
     initialData?.paymentMethod === "transfer" || false
@@ -50,7 +35,7 @@ export default function VoucherForm({
   );
 
   const { data: suppliersData } = useSuppliers({ status: "active" });
-  const suppliers = suppliersData?.data || [];
+  const suppliers = suppliersData?.data as unknown as Supplier[];
 
   const {
     register,
@@ -59,8 +44,8 @@ export default function VoucherForm({
     watch,
     formState: { errors },
     setValue,
-  } = useForm<VoucherFormData>({
-    resolver: zodResolver(voucherSchema),
+  } = useForm<PaymentVoucherFormData>({
+    resolver: zodResolver(paymentVoucherSchema),
     defaultValues: {
       voucherType: initialData?.voucherType || "operating_cost",
       supplierId: initialData?.supplierId,
@@ -68,7 +53,7 @@ export default function VoucherForm({
       amount: initialData?.amount || 0,
       paymentMethod: initialData?.paymentMethod || "cash",
       bankName: initialData?.bankName || "",
-      paymentDate: initialData?.paymentDate || format(new Date(), "yyyy-MM-dd"),
+      paymentDate: initialData?.paymentDate ? initialData.paymentDate.slice(0, 10) : format(new Date(), "yyyy-MM-dd"),
       notes: initialData?.notes || "",
     },
   });
@@ -88,8 +73,8 @@ export default function VoucherForm({
     }
   }, [voucherType, setValue]);
 
-  const handleFormSubmit = async (data: VoucherFormData) => {
-    await onSubmit(data as CreatePaymentVoucherDto);
+  const handleFormSubmit = async (data: PaymentVoucherFormData) => {
+    await onSubmit(data as PaymentVoucherFormData);
   };
 
   return (
@@ -120,17 +105,24 @@ export default function VoucherForm({
           <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
             Nhà cung cấp <span className="text-red-500">*</span>
           </label>
-          <select
-            {...register("supplierId", { valueAsNumber: true })}
-            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-          >
-            <option value="">Chọn nhà cung cấp...</option>
-            {suppliers.map((supplier: any) => (
-              <option key={supplier.id} value={supplier.id}>
-                {supplier.supplier_name}
-              </option>
-            ))}
-          </select>
+          <Controller
+            name="supplierId"
+            control={control}
+            render={({ field }) => (
+              <SearchableSelect
+                options={[
+                  { value: "", label: "Chọn nhà cung cấp..." },
+                  ...(suppliers?.map((supplier) => ({
+                    value: supplier.id,
+                    label: supplier.supplierName,
+                  })) || []),
+                ]}
+                value={field.value || ""}
+                onChange={(value) => field.onChange(value ? Number(value) : undefined)}
+                placeholder="Tìm nhà cung cấp..."
+              />
+            )}
+          />
           {errors.supplierId && (
             <p className="mt-1 text-sm text-red-600">{errors.supplierId.message}</p>
           )}
@@ -176,22 +168,14 @@ export default function VoucherForm({
         </div>
 
         {/* Payment Date */}
-        <div>
-          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Ngày chi <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
-            <input
-              type="date"
-              {...register("paymentDate")}
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-          </div>
-          {errors.paymentDate && (
-            <p className="mt-1 text-sm text-red-600">{errors.paymentDate.message}</p>
-          )}
-        </div>
+        <FormDatePicker
+          name="paymentDate"
+          control={control}
+          label="Ngày chi"
+          placeholder="Chọn ngày chi"
+          required={true}
+          error={errors.paymentDate?.message}
+        />
       </div>
 
       {/* Payment Method */}
@@ -282,14 +266,16 @@ export default function VoucherForm({
       </div>
 
       {/* Actions */}
-      <div className="flex gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
+      <div className="flex items-center justify-end gap-3 border-t border-gray-200 pt-6 dark:border-gray-700">
         {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel} className="flex-1">
+          <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={loading}>
+            <X className="mr-2 h-4 w-4" />
             Hủy
           </Button>
         )}
-        <Button type="submit" variant="primary" loading={loading} className="flex-1">
-          {initialData ? "Cập nhật" : "Tạo phiếu chi"}
+        <Button type="submit" variant="primary" disabled={loading} size="sm">
+          <FileText className="mr-2 h-4 w-4" />
+          {loading ? "Đang lưu..." : isEdit ? "Cập nhật phiếu chi" : "Tạo phiếu chi"}
         </Button>
       </div>
     </form>

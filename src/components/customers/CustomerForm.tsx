@@ -16,6 +16,7 @@ import {
 } from "@/lib/validations";
 import { Customer, CustomerType } from "@/types";
 import Button from "@/components/ui/button/Button";
+import SearchableSelect from "@/components/ui/SearchableSelect";
 import { Save, X } from "lucide-react";
 import {
   CUSTOMER_TYPES,
@@ -51,10 +52,11 @@ export default function CustomerForm({
     watch,
     setValue,
     formState: { errors },
-  } = useForm<CreateCustomerInput>({
+  } = useForm({
     resolver: zodResolver(isEdit ? updateCustomerSchema : createCustomerSchema),
     defaultValues: isEdit && customer
       ? {
+          customerCode: customer.customerCode,
           customerName: customer.customerName,
           customerType: customer.customerType,
           classification: customer.classification,
@@ -90,6 +92,44 @@ export default function CustomerForm({
         </h2>
 
         <div className="grid gap-4 sm:grid-cols-2">
+          {/* Customer Code */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Mã khách hàng
+            </label>
+            <input
+              type="text"
+              {...register("customerCode")}
+              placeholder="VD: KH001"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              disabled={isEdit}
+            />
+            {errors.customerCode && (
+              <p className="mt-1 text-sm text-red-600">{errors.customerCode.message}</p>
+            )}
+          </div>
+
+          {/* Customer Name */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              {watchCustomerType === "company" ? "Tên công ty" : "Tên khách hàng"}{" "}
+              <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              {...register("customerName")}
+              placeholder={
+                watchCustomerType === "company"
+                  ? "VD: Công ty TNHH ABC"
+                  : "VD: Nguyễn Văn A"
+              }
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+            {errors.customerName && (
+              <p className="mt-1 text-sm text-red-600">{errors.customerName.message}</p>
+            )}
+          </div>
+
           {/* Customer Type */}
           <div>
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -130,26 +170,7 @@ export default function CustomerForm({
             )}
           </div>
 
-          {/* Customer Name */}
-          <div className="sm:col-span-2">
-            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              {watchCustomerType === "company" ? "Tên công ty" : "Tên khách hàng"}{" "}
-              <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              {...register("customerName")}
-              placeholder={
-                watchCustomerType === "company"
-                  ? "VD: Công ty TNHH ABC"
-                  : "VD: Nguyễn Văn A"
-              }
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            />
-            {errors.customerName && (
-              <p className="mt-1 text-sm text-red-600">{errors.customerName.message}</p>
-            )}
-          </div>
+          
 
           {/* Gender - Only for Individual */}
           {watchCustomerType === "individual" && (
@@ -161,7 +182,6 @@ export default function CustomerForm({
                 {...register("gender")}
                 className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
               >
-                <option value="">Chọn giới tính...</option>
                 {Object.values(GENDERS).map((gender) => (
                   <option key={gender} value={gender}>
                     {GENDER_LABELS[gender]}
@@ -176,7 +196,7 @@ export default function CustomerForm({
 
           {/* Contact Person - Required for Company */}
           {watchCustomerType === "company" && (
-            <div className={watchCustomerType === "individual" ? "" : "sm:col-span-1"}>
+            <div className="sm:col-span-1">
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Người liên hệ <span className="text-red-500">*</span>
               </label>
@@ -292,17 +312,12 @@ export default function CustomerForm({
             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
               Tỉnh/Thành phố
             </label>
-            <select
-              {...register("province")}
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            >
-              <option value="">Chọn tỉnh/thành phố...</option>
-              {VIETNAM_PROVINCES.map((province) => (
-                <option key={province} value={province}>
-                  {province}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              options={VIETNAM_PROVINCES.map((p) => ({ value: p, label: p }))}
+              value={watchProvince || ""}
+              onChange={(value) => setValue("province", String(value))}
+              placeholder="Chọn tỉnh/thành phố..."
+            />
             {errors.province && (
               <p className="mt-1 text-sm text-red-600">{errors.province.message}</p>
             )}
@@ -376,12 +391,12 @@ export default function CustomerForm({
       {/* Form Actions */}
       <div className="flex items-center justify-end gap-3">
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
+          <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isLoading}>
             <X className="mr-2 h-4 w-4" />
             Hủy
           </Button>
         )}
-        <Button type="submit" variant="primary" disabled={isLoading}>
+        <Button type="submit" variant="primary" disabled={isLoading} size="sm">
           <Save className="mr-2 h-4 w-4" />
           {isLoading ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo khách hàng"}
         </Button>

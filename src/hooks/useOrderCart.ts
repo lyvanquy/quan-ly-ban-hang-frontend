@@ -133,6 +133,8 @@ export function useOrderCart(options: UseOrderCartOptions = {}): UseOrderCartRet
 
     const total = subtotal - discount + tax + shippingFee;
 
+    console.log('total', total);
+
     return {
       subtotal,
       discount,

@@ -129,7 +129,7 @@ export function SimpleDatePicker({
           placeholder={placeholder}
           disabled={disabled}
           className={cn(
-            "w-full rounded-lg border px-3 py-1.5 text-sm transition-colors",
+            "w-full rounded-lg border px-3 py-1.5 text-sm transition-colors outline-none",
             "border-gray-300 bg-white text-gray-900",
             "placeholder:text-gray-400",
             "focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20",

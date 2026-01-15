@@ -137,11 +137,3 @@ export function monthToDate(month: string): Date {
   const mon = parseInt(month.substring(4, 6)) - 1;
   return new Date(year, mon, 1);
 }
-
-// Format currency (VND)
-export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-  }).format(amount);
-}

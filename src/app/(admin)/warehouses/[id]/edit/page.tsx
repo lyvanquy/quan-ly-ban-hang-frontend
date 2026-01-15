@@ -4,11 +4,12 @@ import React, { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useWarehouse, useUpdateWarehouse, useUsers } from "@/hooks/api";
 import { warehouseSchema, type WarehouseFormData } from "@/lib/validations/warehouse.schema";
 import { useDebounce } from "@/hooks";
 import { User, Warehouse } from "@/types";
+import { ArrowLeft, X, Save } from "lucide-react";
+import Button from "@/components/ui/button/Button";
 
 export default function EditWarehousePage() {
   const router = useRouter();
@@ -28,7 +29,7 @@ export default function EditWarehousePage() {
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<WarehouseFormData>({
+  } = useForm({
     resolver: zodResolver(warehouseSchema),
   });
 
@@ -71,10 +72,7 @@ export default function EditWarehousePage() {
     try {
       await updateWarehouse.mutateAsync({ id: warehouseId, data });
       router.push("/warehouses");
-    } catch (error) {
-      // Error handled by mutation
-      console.error("Cập nhật kho thất bại:", error);
-    }
+    } catch (error) {}
   };
 
   if (isLoading) {
@@ -117,25 +115,14 @@ export default function EditWarehousePage() {
             Cập nhật thông tin kho: {response.warehouseName}
           </p>
         </div>
-        <Link
-          href="/warehouses"
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+        <Button
+            onClick={() => router.push("/warehouses")}
+            variant="outline"
+            size="ssmm"
         >
-          <svg
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M10 19l-7-7m0 0l7-7m-7 7h18"
-            />
-          </svg>
+          <ArrowLeft className="h-5 w-5" />
           Quay lại
-        </Link>
+        </Button>
       </div>
 
       {/* Form */}
@@ -296,9 +283,7 @@ export default function EditWarehousePage() {
                       }}
                       className="text-blue-600 hover:text-blue-800 dark:text-blue-400"
                     >
-                      <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
+                      <X className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
@@ -424,16 +409,17 @@ export default function EditWarehousePage() {
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-3">
-          <Link
-            href="/warehouses"
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+          <Button
+            onClick={() => router.push("/warehouses")}
+            variant="outline"
+            size="smm"
           >
             Hủy
-          </Link>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={isSubmitting}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+            size="smm"
           >
             {isSubmitting ? (
               <>
@@ -442,23 +428,11 @@ export default function EditWarehousePage() {
               </>
             ) : (
               <>
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+                <Save className="h-5 w-5" />
                 Cập nhật kho
               </>
             )}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

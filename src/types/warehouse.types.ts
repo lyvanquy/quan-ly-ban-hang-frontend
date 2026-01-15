@@ -35,6 +35,7 @@ export interface WarehouseStatistics {
     totalQuantity: number;
     reservedQuantity: number;
     availableQuantity: number;
+    totalValue: number;
   };
   transactions: {
     last30Days: Record<string, number>;

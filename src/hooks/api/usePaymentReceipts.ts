@@ -2,19 +2,16 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import type {
   PaymentReceipt,
-  CreatePaymentReceiptDto,
   UpdatePaymentReceiptDto,
   ApproveReceiptDto,
   PaymentReceiptFilters,
-  PaymentReceiptStatistics,
   ApiResponse,
   PaginationParams,
 } from "@/types";
 import { toast } from "react-hot-toast";
+import { type PaymentReceiptFormData } from "@/lib/validations";
 
-/**
- * Query Keys
- */
+// Query Keys
 export const paymentReceiptKeys = {
   all: ["payment-receipts"] as const,
   lists: () => [...paymentReceiptKeys.all, "list"] as const,
@@ -25,9 +22,7 @@ export const paymentReceiptKeys = {
   statistics: () => [...paymentReceiptKeys.all, "statistics"] as const,
 };
 
-/**
- * Get Payment Receipts List với filters & pagination
- */
+// Get Payment Receipts List với filters & pagination
 export function usePaymentReceipts(params?: PaymentReceiptFilters & PaginationParams) {
   return useQuery({
     queryKey: paymentReceiptKeys.list(params),
@@ -36,14 +31,13 @@ export function usePaymentReceipts(params?: PaymentReceiptFilters & PaginationPa
         "/payment-receipts",
         { params }
       );
+      console.log(response);
       return response;
     },
   });
 }
 
-/**
- * Get Single Payment Receipt by ID
- */
+// Get Single Payment Receipt by ID
 export function usePaymentReceipt(id: number, enabled = true) {
   return useQuery({
     queryKey: paymentReceiptKeys.detail(id),
@@ -57,30 +51,12 @@ export function usePaymentReceipt(id: number, enabled = true) {
   });
 }
 
-/**
- * Get Payment Receipt Statistics
- */
-export function usePaymentReceiptStatistics(filters?: PaymentReceiptFilters) {
-  return useQuery({
-    queryKey: [...paymentReceiptKeys.statistics(), filters],
-    queryFn: async () => {
-      const response = await api.get<ApiResponse<PaymentReceiptStatistics>>(
-        "/payment-receipts/statistics",
-        { params: filters }
-      );
-      return response;
-    },
-  });
-}
-
-/**
- * Create Payment Receipt Mutation
- */
+// Create Payment Receipt Mutation
 export function useCreatePaymentReceipt() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (data: CreatePaymentReceiptDto) => {
+    mutationFn: async (data: PaymentReceiptFormData) => {
       const response = await api.post<ApiResponse<PaymentReceipt>>(
         "/payment-receipts",
         data
@@ -98,9 +74,7 @@ export function useCreatePaymentReceipt() {
   });
 }
 
-/**
- * Update Payment Receipt Mutation
- */
+// Update Payment Receipt Mutation
 export function useUpdatePaymentReceipt() {
   const queryClient = useQueryClient();
 
@@ -131,10 +105,8 @@ export function useUpdatePaymentReceipt() {
   });
 }
 
-/**
- * Approve Payment Receipt Mutation
- * IMPORTANT: Tự động update customer debt và order paid_amount
- */
+// Approve Payment Receipt Mutation
+// IMPORTANT: Tự động update customer debt và order paid_amount
 export function useApprovePaymentReceipt() {
   const queryClient = useQueryClient();
 
@@ -169,9 +141,44 @@ export function useApprovePaymentReceipt() {
   });
 }
 
-/**
- * Delete Payment Receipt Mutation
- */
+// Post Payment Receipt Mutation (Ghi sổ)
+// IMPORTANT: Tự động update cash fund
+export function usePostPaymentReceipt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: number;
+      data?: { notes?: string };
+    }) => {
+      const response = await api.post<ApiResponse<PaymentReceipt>>(
+        `/payment-receipts/${id}/post`,
+        data || {}
+      );
+      return response.data;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: paymentReceiptKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: paymentReceiptKeys.detail(variables.id),
+      });
+      queryClient.invalidateQueries({ queryKey: paymentReceiptKeys.statistics() });
+
+      // Invalidate cash fund queries
+      queryClient.invalidateQueries({ queryKey: ["cash-fund"] });
+
+      toast.success("Ghi sổ phiếu thu thành công!");
+    },
+    onError: (error: any) => {
+      toast.error(error?.error?.message || "Ghi sổ phiếu thu thất bại!");
+    },
+  });
+}
+
+// Delete Payment Receipt Mutation
 export function useDeletePaymentReceipt() {
   const queryClient = useQueryClient();
 
@@ -191,9 +198,32 @@ export function useDeletePaymentReceipt() {
   });
 }
 
-/**
- * Bulk Delete Payment Receipts
- */
+// Send Email Payment Receipt Mutation
+export function useSendEmailPaymentReceipt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: number }) => {
+      const response = await api.post<ApiResponse<PaymentReceipt>>(
+        `/payment-receipts/${id}/send-email`,
+        {}
+      );
+      return response.data;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: paymentReceiptKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: paymentReceiptKeys.detail(variables.id),
+      });
+      toast.success("Gửi biên lai điện tử thành công!");
+    },
+    onError: (error: any) => {
+      toast.error(error?.error?.message || "Gửi biên lai điện tử thất bại!");
+    },
+  });
+}
+
+// Bulk Delete Payment Receipts
 export function useBulkDeletePaymentReceipts() {
   const queryClient = useQueryClient();
 
@@ -226,65 +256,27 @@ export function useBulkDeletePaymentReceipts() {
   });
 }
 
-/**
- * Print Receipt (PDF)
- */
-export function usePrintReceipt() {
+// Refresh cache
+export function useRefreshPaymentReceipts() {
+  const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: async (id: number) => {
-      const response = await api.get(`/payment-receipts/${id}/print`, {
-        responseType: "blob",
-      });
-
-      // Create blob URL and download
-      const blob = new Blob([response as any], { type: "application/pdf" });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `phieu-thu-${id}.pdf`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
-      return response;
+    mutationFn: async () => {
+      const response = await api.post<ApiResponse<{ message: string }>>(
+        "/payment-receipts/refresh"
+      );
+      return response.data;
     },
     onSuccess: () => {
-      toast.success("Đang tải file PDF...");
+      queryClient.invalidateQueries({ queryKey: paymentReceiptKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: paymentReceiptKeys.statistics() });
+      
+      toast.success("Làm mới dữ liệu thành công!");
     },
     onError: (error: any) => {
-      toast.error(error?.error?.message || "In phiếu thu thất bại!");
-    },
-  });
-}
-
-/**
- * Export Receipts to Excel
- */
-export function useExportReceipts() {
-  return useMutation({
-    mutationFn: async (filters?: PaymentReceiptFilters) => {
-      const response = await api.get("/payment-receipts/export", {
-        params: filters,
-        responseType: "blob",
-      });
-
-      // Create blob URL and download
-      const blob = new Blob([response as any], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `phieu-thu-${new Date().toISOString().split("T")[0]}.xlsx`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-
-      return response;
-    },
-    onSuccess: () => {
-      toast.success("Đang tải file Excel...");
-    },
-    onError: (error: any) => {
-      toast.error(error?.error?.message || "Export Excel thất bại!");
+      toast.error(
+        error?.error?.message || "Làm mới dữ liệu thất bại!"
+      );
     },
   });
 }

@@ -159,7 +159,4 @@ export interface CashFund extends BaseEntity {
   notes?: string;
 }
 
-// =====================================================
-// DEBT RECONCILIATION (Đối chiếu công nợ)
-// =====================================================
 

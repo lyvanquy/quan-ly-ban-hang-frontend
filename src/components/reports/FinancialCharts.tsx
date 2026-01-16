@@ -1,5 +1,7 @@
 "use client";
 
+import { formatCurrency } from "@/lib/utils";
+import { FinancialReport } from "@/types";
 import React from "react";
 import {
   LineChart,
@@ -14,8 +16,6 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrency } from "@/types/finance.types";
-import type { FinancialReport } from "@/types/finance.types";
 
 interface FinancialChartsProps {
   data: FinancialReport;
@@ -144,12 +144,12 @@ export default function FinancialCharts({
           <ResponsiveContainer width="100%" height={300}>
             <PieChart>
               <Pie
-                data={paymentsByType}
+                data={paymentsByType as any}
                 cx="50%"
                 cy="50%"
                 labelLine={false}
-                label={({ displayName, percentage }) =>
-                  `${displayName} (${(percentage * 100).toFixed(0)}%)`
+                label={(entry: any) =>
+                  `${entry.displayName} (${(entry.percentage * 100).toFixed(0)}%)`
                 }
                 outerRadius={80}
                 fill="#8884d8"

@@ -7,9 +7,8 @@ import FinancialReportFilters from "@/components/reports/FinancialReportFilters"
 import FinancialKPICards from "@/components/reports/FinancialKPICards";
 import FinancialCharts from "@/components/reports/FinancialCharts";
 import FinancialCashLedger from "@/components/reports/FinancialCashLedger";
-import PageBreadCrumb from "@/components/common/PageBreadCrumb";
 import { DollarSign } from "lucide-react";
-import type { FinancialReportFilters as FinFilters } from "@/types/finance.types";
+import type { FinancialReportFilters as FinFilters } from "@/types/report.types";
 
 export default function FinancialReportPage() {
   const queryClient = useQueryClient();
@@ -27,14 +26,6 @@ export default function FinancialReportPage() {
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
-      <PageBreadCrumb
-        pages={[
-          { name: "Báo cáo", href: "#" },
-          { name: "Báo cáo Tài chính", href: "#" },
-        ]}
-      />
-
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

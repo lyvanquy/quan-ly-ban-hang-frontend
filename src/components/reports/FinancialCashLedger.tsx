@@ -5,8 +5,8 @@ import {
   AlertCircle,
   Bell,
 } from "lucide-react";
-import { formatCurrency } from "@/types/finance.types";
-import type { FinancialReport } from "@/types/finance.types";
+import type { FinancialReport } from "@/types/report.types";
+import { formatCurrency } from "@/lib/utils";
 
 interface FinancialCashLedgerProps {
   data: FinancialReport;

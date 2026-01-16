@@ -1,16 +1,13 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRevenueReport } from "@/hooks/api/useReports";
-import { useWarehouses } from "@/hooks/api/useWarehouses";
-import { useUsers } from "@/hooks/api/useUsers";
 import RevenueReportFilters from "@/components/reports/RevenueReportFilters";
 import KPICards from "@/components/reports/KPICards";
 import RevenueCharts from "@/components/reports/RevenueCharts";
 import RevenueDataTables from "@/components/reports/RevenueDataTables";
 import Button from "@/components/ui/button/Button";
-import PageBreadCrumb from "@/components/common/PageBreadCrumb";
 import { RevenueReportExporterV2 } from "@/lib/revenue-report-exporter-v2";
 import { FileSpreadsheet } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -22,18 +19,9 @@ export default function RevenueReportPage() {
   const [filters, setFilters] = useState<RevenueFilters>({});
   const [hasAppliedFilter, setHasAppliedFilter] = useState(false);
 
-  // API calls
   const { data: report, isLoading, error } = useRevenueReport(hasAppliedFilter ? filters : undefined);
-  const { data: warehousesData } = useWarehouses();
-  const { data: usersData } = useUsers();
-
-  // Filter staff (nhân viên bán hàng)
-  const salesStaff = usersData?.data?.filter(
-    (user) => user.role?.roleKey === "sales_staff" || user.role?.roleKey === "warehouse_staff"
-  ) || [];
 
   const handleFilterChange = (newFilters: RevenueFilters) => {
-    // Invalidate cache khi filter thay đổi
     queryClient.invalidateQueries({ queryKey: ["reports", "revenue"] });
     setFilters(newFilters);
     setHasAppliedFilter(true);
@@ -41,14 +29,6 @@ export default function RevenueReportPage() {
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
-      <PageBreadCrumb
-        pages={[
-          { name: "Báo cáo", href: "#" },
-          { name: "Báo cáo doanh thu bán hàng", href: "#" },
-        ]}
-      />
-
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -65,7 +45,7 @@ export default function RevenueReportPage() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              size="sm"
+              size="ssmm"
               onClick={() => {
                 try {
                   RevenueReportExporterV2.exportToExcel(report, {

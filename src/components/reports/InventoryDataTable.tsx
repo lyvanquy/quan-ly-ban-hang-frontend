@@ -28,7 +28,7 @@ interface InventoryDataTableProps {
   data: InventoryItem[];
   isLoading?: boolean;
   onViewDetails?: (productId: number) => void;
-  onExport?: () => void;
+  onExport?: (format: "excel" | "pdf") => void;
   showStockFlow?: boolean;
 }
 
@@ -73,7 +73,7 @@ export default function InventoryDataTable({
   onExport,
   showStockFlow = true,
 }: InventoryDataTableProps) {
-  const [expandedRows, setExpandedRows] = useState<Set<number>>(new Set());
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [sortBy, setSortBy] = useState<string>("totalValue");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
 
@@ -98,12 +98,12 @@ export default function InventoryDataTable({
     );
   }
 
-  const toggleExpandRow = (productId: number) => {
+  const toggleExpandRow = (key: string) => {
     const newExpanded = new Set(expandedRows);
-    if (newExpanded.has(productId)) {
-      newExpanded.delete(productId);
+    if (newExpanded.has(key)) {
+      newExpanded.delete(key);
     } else {
-      newExpanded.add(productId);
+      newExpanded.add(key);
     }
     setExpandedRows(newExpanded);
   };
@@ -130,7 +130,7 @@ export default function InventoryDataTable({
           <Button
             variant="outline"
             size="sm"
-            onClick={onExport}
+            onClick={() => onExport("excel")}
             startIcon={<Download className="h-4 w-4" />}
           >
             Xuất Excel
@@ -256,7 +256,7 @@ export default function InventoryDataTable({
                           </button>
                         )}
                         <button
-                          onClick={() => toggleExpandRow(item.productId)}
+                          onClick={() => toggleExpandRow(`${item.productId}-${item.warehouseName}`)}
                           className="rounded p-1 hover:bg-gray-200 dark:hover:bg-gray-600"
                           title="Mở rộng"
                         >

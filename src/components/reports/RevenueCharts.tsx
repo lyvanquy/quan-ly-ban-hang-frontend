@@ -2,10 +2,11 @@
 
 import React from "react";
 import dynamic from "next/dynamic";
-import { formatCurrencyVND, formatPercentage } from "@/types/report.types";
+import { formatPercentage } from "@/types/report.types";
 import type { RevenueReport, SalesChannel } from "@/types/report.types";
 import { ApexOptions } from "apexcharts";
 import ReportCard from "./ReportCard";
+import { formatCurrency } from "@/lib/utils";
 
 const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
@@ -68,12 +69,12 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
           colors: "#6B7280",
           fontSize: "12px",
         },
-        formatter: (value) => formatCurrencyVND(value),
+        formatter: (value) => formatCurrency(value),
       },
     },
     tooltip: {
       y: {
-        formatter: (value) => formatCurrencyVND(value),
+        formatter: (value) => formatCurrency(value),
       },
     },
     grid: {
@@ -93,6 +94,13 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
   ];
 
   // Chart 2: Channel Donut Chart
+  const channelLabels: Record<SalesChannel, string> = {
+    retail: "Bán lẻ",
+    wholesale: "Bán sỉ",
+    online: "Trực tuyến",
+    distributor: "Đại lý",
+  };
+
   const channelChartOptions: ApexOptions = {
     chart: {
       type: "donut",
@@ -102,13 +110,7 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
     colors: ["#3B82F6", "#10B981", "#F59E0B", "#EF4444"],
     labels:
       data.byChannel?.map((c: any) => {
-        const channelLabels: Record<string, string> = {
-          retail: "Bán lẻ",
-          wholesale: "Bán sỉ",
-          online: "Trực tuyến",
-          distributor: "Đại lý",
-        };
-        return channelLabels[c.channel] || c.channel;
+        return channelLabels[c.channel as SalesChannel] || c.channel;
       }) || [],
     dataLabels: {
       enabled: true,
@@ -119,7 +121,7 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
     },
     tooltip: {
       y: {
-        formatter: (value) => formatCurrencyVND(value),
+        formatter: (value) => formatCurrency(value),
       },
     },
     plotOptions: {
@@ -131,7 +133,7 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
             total: {
               show: true,
               label: "Tổng doanh thu",
-              formatter: () => formatCurrencyVND(data.summary.netRevenue),
+              formatter: () => formatCurrency(data.summary.netRevenue),
             },
           },
         },
@@ -162,7 +164,7 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
     },
     dataLabels: {
       enabled: true,
-      formatter: (val: number) => formatCurrencyVND(val),
+      formatter: (val: number) => formatCurrency(val),
       offsetX: 0,
       style: {
         fontSize: "12px",
@@ -175,7 +177,7 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
           colors: "#6B7280",
           fontSize: "12px",
         },
-        formatter: (value) => formatCurrencyVND(parseFloat(value.toString())),
+        formatter: (value) => formatCurrency(parseFloat(value.toString())),
       },
     },
     yaxis: {
@@ -191,7 +193,7 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
     },
     tooltip: {
       y: {
-        formatter: (value) => formatCurrencyVND(value),
+        formatter: (value) => formatCurrency(value),
       },
     },
   };
@@ -247,19 +249,13 @@ export default function RevenueCharts({ data, isLoading = false }: RevenueCharts
               </thead>
               <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                 {data.byChannel?.map((channel: any, idx: number) => {
-                  const channelLabels: Record<SalesChannel, string> = {
-                    retail: "Bán lẻ",
-                    wholesale: "Bán sỉ",
-                    online: "Trực tuyến",
-                    distributor: "Đại lý",
-                  };
                   return (
                     <tr key={idx}>
                       <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
-                        {channelLabels[channel.channel]}
+                        {channelLabels[channel.channel as SalesChannel]}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                        {formatCurrencyVND(channel.revenue)}
+                        {formatCurrency(channel.revenue)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-500 dark:text-gray-400">
                         {channel.orderCount}

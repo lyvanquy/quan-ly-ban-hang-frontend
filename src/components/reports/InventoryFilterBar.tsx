@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Button from "@/components/ui/button/Button";
-import { Search, X, RotateCcw, Download } from "lucide-react";
+import { Search, RotateCcw, Download } from "lucide-react";
 import Select from "@/components/form/Select";
 
 interface InventoryFilterBarProps {
@@ -42,7 +42,6 @@ export default function InventoryFilterBar({
   const handleFilterChange = (key: string, value: any) => {
     const newFilters = { ...filters, [key]: value };
     setFilters(newFilters);
-    console.log(`📋 Filter changed - ${key}:`, value, "All filters:", newFilters);
   };
 
   const handleApply = () => {
@@ -76,8 +75,8 @@ export default function InventoryFilterBar({
             </label>
             <Select
               value={filters.warehouseId?.toString() || ""}
-              onChange={(value) =>
-                handleFilterChange("warehouseId", value ? parseInt(value) : "")
+              onChange={(e) =>
+                handleFilterChange("warehouseId", e.target.value ? parseInt(e.target.value) : "")
               }
               options={[
                 { label: "Tất cả kho", value: "" },
@@ -98,8 +97,8 @@ export default function InventoryFilterBar({
             </label>
             <Select
               value={filters.categoryId?.toString() || ""}
-              onChange={(value) =>
-                handleFilterChange("categoryId", value ? parseInt(value) : "")
+              onChange={(e) =>
+                handleFilterChange("categoryId", e.target.value ? parseInt(e.target.value) : "")
               }
               options={[
                 { label: "Tất cả danh mục", value: "" },
@@ -206,7 +205,7 @@ export default function InventoryFilterBar({
         <div className="flex items-end gap-2 md:col-span-2">
           <Button
             variant="primary"
-            size="sm"
+            size="ssmm"
             onClick={handleApply}
             disabled={isLoading}
             className="flex-1"
@@ -214,8 +213,8 @@ export default function InventoryFilterBar({
             Áp dụng
           </Button>
           <Button
-            variant="ghost"
-            size="sm"
+            variant="outline"
+            size="ssmm"
             onClick={handleReset}
             startIcon={<RotateCcw className="h-4 w-4" />}
           >
@@ -225,7 +224,7 @@ export default function InventoryFilterBar({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                size="sm"
+                size="ssmm"
                 onClick={() => onExport("excel")}
                 startIcon={<Download className="h-4 w-4" />}
               >
@@ -233,7 +232,7 @@ export default function InventoryFilterBar({
               </Button>
               <Button
                 variant="outline"
-                size="sm"
+                size="ssmm"
                 onClick={() => onExport("pdf")}
                 startIcon={<Download className="h-4 w-4" />}
               >

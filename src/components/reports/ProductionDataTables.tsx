@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { formatNumber, formatPercentage, formatCurrencyVND } from "@/types/report.types";
+import { formatPercentage } from "@/types/report.types";
 import type { ProductionReport } from "@/types/report.types";
 import ReportCard from "./ReportCard";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 interface ProductionDataTablesProps {
   data: ProductionReport;
@@ -295,7 +296,7 @@ export default function ProductionDataTables({ data, isLoading = false }: Produc
                       <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium">
                         <span className={material.wastageValue > 0 ? "text-red-600 dark:text-red-400" : "text-gray-600 dark:text-gray-400"}>
                           {material.wastageValue > 0 ? "⚠️ " : ""}
-                          {formatCurrencyVND(material.wastageValue)}
+                          {formatCurrency(material.wastageValue)}
                         </span>
                       </td>
                     </tr>

@@ -2,8 +2,8 @@
 
 import React from "react";
 import { TrendingUp, TrendingDown, AlertCircle } from "lucide-react";
-import { formatCurrency, formatPercentage } from "@/types/finance.types";
-import type { FinancialReport } from "@/types/finance.types";
+import { formatPercentage, type FinancialReport } from "@/types/report.types";
+import { formatCurrency } from "@/lib/utils";
 
 interface FinancialKPICardsProps {
   data: FinancialReport;

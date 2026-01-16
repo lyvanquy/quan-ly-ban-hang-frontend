@@ -14,9 +14,9 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatNumber } from "@/types/report.types";
 import type { ProductionReport } from "@/types/report.types";
 import ReportCard from "./ReportCard";
+import { formatNumber } from "@/lib/utils";
 
 interface ProductionChartsProps {
   data: ProductionReport;
@@ -71,16 +71,19 @@ export default function ProductionCharts({ data, isLoading = false }: Production
             <Bar dataKey="planned" fill="#e5e7eb" name="Kế hoạch" radius={[4, 4, 0, 0]} />
             <Bar
               dataKey="actual"
-              fill={(entry: any) =>
-                entry.percentage >= 100
-                  ? "#10b981" // Green if achieved
-                  : entry.percentage >= 80
-                  ? "#f59e0b" // Yellow if 80-100%
-                  : "#ef4444" // Red if < 80%
-              }
               name="Thực tế"
               radius={[4, 4, 0, 0]}
-            />
+            >
+              {data.planVsActualTrend.map((entry: any, index) => {
+                let color = "#ef4444"; // Red default
+                if (entry.percentage >= 100) {
+                  color = "#10b981"; // Green if achieved
+                } else if (entry.percentage >= 80) {
+                  color = "#f59e0b"; // Yellow if 80-100%
+                }
+                return <Cell key={`cell-${index}`} fill={color} />;
+              })}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </ReportCard>

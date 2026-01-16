@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { Calendar, Download, Printer, Lock } from "lucide-react";
 import Button from "@/components/ui/button/Button";
 import { format, startOfMonth, subDays, startOfQuarter } from "date-fns";
-import type { FinancialReportFilters as FinFilters } from "@/types/finance.types";
+import type { FinancialReportFilters as FinFilters } from "@/types/report.types";
 
 interface FinancialReportFiltersProps {
   onFilterChange: (filters: FinFilters) => void;

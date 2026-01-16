@@ -19,7 +19,7 @@ interface BatchExpiryItem {
 interface BatchExpiryReportProps {
   data: BatchExpiryItem[];
   isLoading?: boolean;
-  onExport?: () => void;
+  onExport?: (format: "excel" | "pdf") => void;
 }
 
 const statusConfig = {
@@ -119,7 +119,7 @@ export default function BatchExpiryReport({
           <Button
             variant="outline"
             size="sm"
-            onClick={onExport}
+            onClick={() => onExport("excel")}
             className="mt-4 md:mt-0"
           >
             Xuất Excel

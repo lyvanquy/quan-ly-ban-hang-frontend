@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { formatCurrencyVND, formatNumber, getClassificationName } from "@/types/report.types";
+import { getClassificationName } from "@/types/report.types";
 import type { SalesReport, TopProduct, StaffPerformance, TopCustomer } from "@/types/report.types";
 import ReportCard from "./ReportCard";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 interface SalesDataTablesProps {
   data: SalesReport;
@@ -106,7 +107,7 @@ export default function SalesDataTables({ data, isLoading = false }: SalesDataTa
                         {formatNumber(product.quantitySold)}
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">
-                        {formatCurrencyVND(product.revenue)}
+                        {formatCurrency(product.revenue)}
                       </td>
                       <td className="px-4 py-3 text-right text-sm text-blue-600 dark:text-blue-400 font-medium">
                         {(product.revenue / (data.summary.netRevenue || 1) * 100).toFixed(1)}%
@@ -172,13 +173,13 @@ export default function SalesDataTables({ data, isLoading = false }: SalesDataTa
                         {staff.totalOrders}
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">
-                        {formatCurrencyVND(staff.totalRevenue)}
+                        {formatCurrency(staff.totalRevenue)}
                       </td>
                       <td className="px-4 py-3 text-right text-sm text-green-600 dark:text-green-400">
-                        {formatCurrencyVND(staff.paidRevenue)}
+                        {formatCurrency(staff.paidRevenue)}
                       </td>
                       <td className="px-4 py-3 text-right text-sm text-orange-600 dark:text-orange-400">
-                        {formatCurrencyVND(staff.debtAmount)}
+                        {formatCurrency(staff.debtAmount)}
                       </td>
                       <td className="px-4 py-3 text-right text-sm">
                         <div className="flex items-center justify-end gap-2">
@@ -254,13 +255,13 @@ export default function SalesDataTables({ data, isLoading = false }: SalesDataTa
                         {customer.totalOrders}
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900 dark:text-white">
-                        {formatCurrencyVND(customer.totalRevenue)}
+                        {formatCurrency(customer.totalRevenue)}
                       </td>
                       <td className="px-4 py-3 text-right text-sm text-green-600 dark:text-green-400">
-                        {formatCurrencyVND(customer.totalPaid)}
+                        {formatCurrency(customer.totalPaid)}
                       </td>
                       <td className={`px-4 py-3 text-right text-sm font-medium ${customer.currentDebt > 0 ? "text-orange-600 dark:text-orange-400" : "text-gray-500"}`}>
-                        {formatCurrencyVND(customer.currentDebt)}
+                        {formatCurrency(customer.currentDebt)}
                       </td>
                     </tr>
                   ))

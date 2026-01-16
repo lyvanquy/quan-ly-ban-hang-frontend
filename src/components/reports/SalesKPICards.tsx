@@ -2,8 +2,8 @@
 
 import React from "react";
 import { TrendingUp, DollarSign, AlertCircle, ShoppingCart } from "lucide-react";
-import { formatCurrencyVND, formatNumber } from "@/types/report.types";
 import type { SalesKPISummary } from "@/types/report.types";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 interface SalesKPICardsProps {
   summary: SalesKPISummary | null;
@@ -29,7 +29,7 @@ export default function SalesKPICards({ summary, isLoading = false }: SalesKPICa
   const cards = [
     {
       title: "Doanh thu thuần",
-      value: formatCurrencyVND(summary.netRevenue),
+      value: formatCurrency(summary.netRevenue),
       trend: summary.netRevenueGrowth,
       trendLabel: "so với kỳ trước",
       icon: DollarSign,
@@ -39,7 +39,7 @@ export default function SalesKPICards({ summary, isLoading = false }: SalesKPICa
     },
     {
       title: "Lợi nhuận ước tính",
-      value: formatCurrencyVND(summary.estimatedProfit),
+      value: formatCurrency(summary.estimatedProfit),
       trend: summary.profitMargin,
       trendLabel: "biên lợi nhuận",
       icon: TrendingUp,
@@ -57,7 +57,7 @@ export default function SalesKPICards({ summary, isLoading = false }: SalesKPICa
     },
     {
       title: "Công nợ phát sinh",
-      value: formatCurrencyVND(summary.newDebt),
+      value: formatCurrency(summary.newDebt),
       trend: summary.debtPercentage,
       trendLabel: "% doanh thu",
       icon: AlertCircle,

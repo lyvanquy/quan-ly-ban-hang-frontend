@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { formatCurrencyVND, formatNumber, formatPercentage } from "@/types/report.types";
-import type { OrderDetail, ProductPerformance, CustomerAnalysis, RevenueReport } from "@/types/report.types";
+import { formatPercentage } from "@/types/report.types";
+import type { RevenueReport } from "@/types/report.types";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 interface RevenueDataTablesProps {
   data: RevenueReport | null;
@@ -93,13 +94,13 @@ export default function RevenueDataTables({ data, isLoading = false }: RevenueDa
                       {order.staffName}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-900 dark:text-white">
-                      {formatCurrencyVND(order.totalAmount)}
+                      {formatCurrency(order.totalAmount)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-600 dark:text-gray-400">
-                      {formatCurrencyVND(order.discountAmount)}
+                      {formatCurrency(order.discountAmount)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium text-gray-900 dark:text-white">
-                      {formatCurrencyVND(order.finalAmount)}
+                      {formatCurrency(order.finalAmount)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-center text-sm">
                       <span
@@ -165,7 +166,7 @@ export default function RevenueDataTables({ data, isLoading = false }: RevenueDa
                       {formatNumber(product.quantity)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium text-gray-900 dark:text-white">
-                      {formatCurrencyVND(product.revenue)}
+                      {formatCurrency(product.revenue)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm text-gray-600 dark:text-gray-400">
                       {formatPercentage(product.percentage)}
@@ -202,7 +203,7 @@ export default function RevenueDataTables({ data, isLoading = false }: RevenueDa
               </thead>
               <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                 {data.customerAnalysis?.map((customer) => (
-                  <tr key={customer.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
+                  <tr key={customer.customerId} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                     <td className="whitespace-nowrap px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">
                       {customer.customerCode}
                     </td>
@@ -211,11 +212,11 @@ export default function RevenueDataTables({ data, isLoading = false }: RevenueDa
                       {formatNumber(customer.totalOrders)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-medium text-gray-900 dark:text-white">
-                      {formatCurrencyVND(customer.totalRevenue)}
+                      {formatCurrency(customer.totalRevenue)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-sm">
                       <span className={customer.currentDebt > 0 ? "text-red-600 dark:text-red-400" : "text-green-600 dark:text-green-400"}>
-                        {formatCurrencyVND(customer.currentDebt)}
+                        {formatCurrency(customer.currentDebt)}
                       </span>
                     </td>
                   </tr>

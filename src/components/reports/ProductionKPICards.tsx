@@ -2,8 +2,9 @@
 
 import React from "react";
 import { Package, TrendingUp, DollarSign, AlertCircle } from "lucide-react";
-import { formatCurrencyVND, formatNumber, formatPercentage } from "@/types/report.types";
+import { formatPercentage } from "@/types/report.types";
 import type { ProductionReport } from "@/types/report.types";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 interface ProductionKPICardsProps {
   data: ProductionReport | null;
@@ -89,7 +90,7 @@ export default function ProductionKPICards({ data, isLoading = false }: Producti
         <div className="mt-4">
           <p className="text-xs font-medium text-gray-600 dark:text-gray-400">Tỷ lệ hao hụt nguyên liệu</p>
           <p className={`mt-2 text-2xl font-bold ${wastageColor}`}>{formatPercentage(summary.wastageRate)}</p>
-          <p className="mt-1 text-xs text-gray-500">Chi phí: {formatCurrencyVND(summary.wastageValue)}</p>
+          <p className="mt-1 text-xs text-gray-500">Chi phí: {formatCurrency(summary.wastageValue)}</p>
           <p className="mt-2 text-xs font-medium text-gray-600 dark:text-gray-400">
             {summary.wastageRate === 0 ? "✅ Không có hao hụt" : "⚠️ Cảnh báo hao hụt"}
           </p>
@@ -106,10 +107,10 @@ export default function ProductionKPICards({ data, isLoading = false }: Producti
         <div className="mt-4">
           <p className="text-xs font-medium text-gray-600 dark:text-gray-400">Tổng chi phí sản xuất</p>
           <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-            {formatCurrencyVND(summary.totalProductionCost)}
+            {formatCurrency(summary.totalProductionCost)}
           </p>
           <p className="mt-1 text-xs text-gray-500">
-            {formatCurrencyVND(summary.costPerUnit)}/đơn vị
+            {formatCurrency(summary.costPerUnit)}/đơn vị
           </p>
         </div>
       </div>

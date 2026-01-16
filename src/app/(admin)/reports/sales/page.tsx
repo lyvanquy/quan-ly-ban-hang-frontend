@@ -8,9 +8,9 @@ import SalesReportFilters from "@/components/reports/SalesReportFilters";
 import SalesKPICards from "@/components/reports/SalesKPICards";
 import SalesCharts from "@/components/reports/SalesCharts";
 import SalesDataTables from "@/components/reports/SalesDataTables";
-import PageBreadCrumb from "@/components/common/PageBreadCrumb";
 import { BarChart3 } from "lucide-react";
 import type { SalesReportFilters as SalesFilters } from "@/types/report.types";
+import { Warehouse } from "@/types";
 
 export default function SalesReportPage() {
   const queryClient = useQueryClient();
@@ -19,7 +19,8 @@ export default function SalesReportPage() {
 
   // API calls
   const { data: report, isLoading, error } = useSalesReport(hasAppliedFilter ? filters : undefined);
-  const { data: warehousesData } = useWarehouses();
+  const { data: warehousesWrapper } = useWarehouses();
+  const warehousesData = warehousesWrapper?.data as unknown as Warehouse[];
 
   const handleFilterChange = (newFilters: SalesFilters) => {
     queryClient.invalidateQueries({ queryKey: ["reports", "sales"] });
@@ -29,14 +30,6 @@ export default function SalesReportPage() {
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
-      <PageBreadCrumb
-        pages={[
-          { name: "Báo cáo", href: "#" },
-          { name: "Báo cáo Doanh thu & Hiệu quả Bán hàng", href: "#" },
-        ]}
-      />
-
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -52,7 +45,7 @@ export default function SalesReportPage() {
       {/* Filters */}
       <SalesReportFilters
         onFilterChange={handleFilterChange}
-        warehouses={warehousesData?.data || []}
+        warehouses={warehousesData?.map((w: any) => ({ id: w.id, warehouseName: w.warehouseName })) || []}
         isLoading={isLoading}
       />
 

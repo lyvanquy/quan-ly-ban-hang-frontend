@@ -2,8 +2,9 @@
 
 import React from "react";
 import { TrendingUp, TrendingDown, DollarSign, ShoppingCart, Percent, AlertCircle } from "lucide-react";
-import { formatCurrencyVND, formatNumber, formatPercentage } from "@/types/report.types";
+import { formatPercentage } from "@/types/report.types";
 import type { RevenueReport } from "@/types/report.types";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 interface KPICardsProps {
   data: RevenueReport | null;
@@ -28,13 +29,13 @@ export default function KPICards({ data, isLoading = false }: KPICardsProps) {
 
   const { summary } = data;
 
-  const s = summary || {};
-  const grossRevenue = Number(s.grossRevenue ?? s.totalRevenue ?? 0);
-  const totalDiscount = Number(s.totalDiscount ?? s.totalDiscount ?? s.discount ?? 0);
-  const netRevenue = Number(s.netRevenue ?? (grossRevenue - totalDiscount) ?? 0);
-  const paidAmount = Number(s.paidAmount ?? s.totalPaid ?? 0);
-  const totalOrders = Number(s.totalOrders ?? s.orderCount ?? 0);
-  const debtAmount = Number(s.debtAmount ?? 0);
+  // Extract values from summary (all properties are guaranteed to exist)
+  const grossRevenue = Number(summary.grossRevenue || 0);
+  const totalDiscount = Number(summary.totalDiscount || 0);
+  const netRevenue = Number(summary.netRevenue || 0);
+  const paidAmount = Number(summary.paidAmount || 0);
+  const totalOrders = Number(summary.totalOrders || 0);
+  const debtAmount = Number(summary.debtAmount || 0);
 
   const averageOrder = totalOrders > 0 ? netRevenue / totalOrders : 0;
   const paidPct = netRevenue > 0 ? (paidAmount / netRevenue) * 100 : 0;
@@ -44,21 +45,21 @@ export default function KPICards({ data, isLoading = false }: KPICardsProps) {
   const cards = [
     {
       title: "Tổng Doanh Thu",
-      value: formatCurrencyVND(grossRevenue),
+      value: formatCurrency(grossRevenue),
       icon: DollarSign,
       bgColor: "bg-blue-100 dark:bg-blue-900/30",
       iconColor: "text-blue-600 dark:text-blue-400",
     },
     {
       title: "Thực Thu",
-      value: formatCurrencyVND(netRevenue),
+      value: formatCurrency(netRevenue),
       icon: ShoppingCart,
       bgColor: "bg-green-100 dark:bg-green-900/30",
       iconColor: "text-green-600 dark:text-green-400",
     },
     {
       title: "Lợi Nhuận",
-      value: formatCurrencyVND(paidAmount),
+      value: formatCurrency(paidAmount),
       icon: TrendingUp,
       bgColor: "bg-emerald-100 dark:bg-emerald-900/30",
       iconColor: "text-emerald-600 dark:text-emerald-400",
@@ -70,11 +71,11 @@ export default function KPICards({ data, isLoading = false }: KPICardsProps) {
       icon: ShoppingCart,
       bgColor: "bg-purple-100 dark:bg-purple-900/30",
       iconColor: "text-purple-600 dark:text-purple-400",
-      subText: `${formatCurrencyVND(averageOrder)}/đơn trung bình`,
+      subText: `${formatCurrency(averageOrder)}/đơn trung bình`,
     },
     {
       title: "Tiền Chiết Khấu",
-      value: formatCurrencyVND(totalDiscount),
+      value: formatCurrency(totalDiscount),
       icon: Percent,
       bgColor: "bg-orange-100 dark:bg-orange-900/30",
       iconColor: "text-orange-600 dark:text-orange-400",
@@ -82,7 +83,7 @@ export default function KPICards({ data, isLoading = false }: KPICardsProps) {
     },
     {
       title: "Công Nợ Phải Thu",
-      value: formatCurrencyVND(debtAmount),
+      value: formatCurrency(debtAmount),
       icon: AlertCircle,
       bgColor: "bg-red-100 dark:bg-red-900/30",
       iconColor: "text-red-600 dark:text-red-400",

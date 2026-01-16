@@ -16,9 +16,9 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { formatCurrencyVND } from "@/types/report.types";
 import type { SalesReport } from "@/types/report.types";
 import ReportCard from "./ReportCard";
+import { formatCurrency } from "@/lib/utils";
 
 interface SalesChartsProps {
   data: SalesReport;
@@ -60,7 +60,7 @@ export default function SalesCharts({ data, isLoading = false }: SalesChartsProp
               labelStyle={{ color: "#f3f4f6" }}
               formatter={(value: any) => {
                 if (typeof value === "number") {
-                  return formatCurrencyVND(value);
+                  return formatCurrency(value);
                 }
                 return value;
               }}
@@ -100,7 +100,7 @@ export default function SalesCharts({ data, isLoading = false }: SalesChartsProp
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
-                  data={data.byChannel}
+                  data={data.byChannel as any}
                   dataKey="netRevenue"
                   nameKey="displayName"
                   cx="50%"
@@ -108,14 +108,14 @@ export default function SalesCharts({ data, isLoading = false }: SalesChartsProp
                   innerRadius={60}
                   outerRadius={100}
                   paddingAngle={2}
-                  label={({ displayName, percentage }) => `${displayName}\n${percentage.toFixed(0)}%`}
+                  label={(entry: any) => `${entry.displayName}\n${entry.percentage.toFixed(0)}%`}
                 >
                   {data.byChannel.map((_, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(value: any) => formatCurrencyVND(value)}
+                  formatter={(value: any) => formatCurrency(value)}
                   contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151", borderRadius: "8px" }}
                   labelStyle={{ color: "#f3f4f6" }}
                 />
@@ -142,7 +142,7 @@ export default function SalesCharts({ data, isLoading = false }: SalesChartsProp
                 />
                 <YAxis stroke="#6b7280" style={{ fontSize: "12px" }} />
                 <Tooltip
-                  formatter={(value: any) => formatCurrencyVND(value)}
+                  formatter={(value: any) => formatCurrency(value)}
                   contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151", borderRadius: "8px" }}
                   labelStyle={{ color: "#f3f4f6" }}
                 />

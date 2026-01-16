@@ -1,7 +1,3 @@
-/**
- * Sales Report Type Definitions (Updated for new design)
- */
-
 export type DatePreset = "today" | "yesterday" | "thisWeek" | "thisMonth" | "lastMonth" | "custom";
 export type SalesChannel = "retail" | "wholesale" | "online" | "distributor";
 export type PaymentStatus = "unpaid" | "partial" | "paid";
@@ -27,6 +23,8 @@ export interface RevenueReportFilters {
 }
 
 export interface ProductionReportFilters {
+  productId?: number;
+  warehouseId?: number;
   fromDate?: string; // YYYY-MM-DD
   toDate?: string; // YYYY-MM-DD
   status?: string;  // pending | in_progress | completed | cancelled
@@ -70,6 +68,7 @@ export interface SalesByChannel {
   displayName: string; // "Bán lẻ", "Bán sỉ", etc.
   totalRevenue: number;
   netRevenue: number;
+  revenue: number;
   discount: number;
   tax: number;
   shipping: number;
@@ -84,11 +83,133 @@ export interface TopProduct {
   productId: number;
   sku: string;
   productName: string;
+  quantity: number;
   categoryName?: string;
   unit: string;
   quantitySold: number; // Số lượng bán
   revenue: number; // Doanh thu từ sản phẩm
   orderCount: number;
+}
+
+export interface FinancialReportFilters {
+  fromDate?: string; // YYYY-MM-DD
+  toDate?: string; // YYYY-MM-DD
+  datePreset?: 'today' | 'yesterday' | 'thisWeek' | 'thisMonth' | 'lastMonth' | 'thisYear' | 'custom';
+}
+
+export interface CashFlow {
+  date: string;
+  openingBalance: number;
+  totalReceipts: number;
+  totalPayments: number;
+  closingBalance: number;
+  receiptCount: number;
+  paymentCount: number;
+}
+
+// Breakdown by type
+export interface CashFlowByType {
+  type: string;
+  displayName: string;
+  amount: number;
+  percentage: number;
+  count: number;
+}
+
+export interface PaymentBreakdown {
+  paymentMethod: string;
+  displayName: string;
+  amount: number;
+  percentage: number;
+  count: number;
+}
+
+// Debt Status
+export interface DebtStatus {
+  customerId: number;
+  customerCode: string;
+  customerName: string;
+  classification: string;
+  openingDebt: number;
+  newDebt: number;
+  payments: number;
+  closingDebt: number;
+  overdue: boolean;
+  daysOverdue?: number;
+}
+
+export interface SupplierDebt {
+  supplierId: number;
+  supplierCode: string;
+  supplierName: string;
+  supplierType: string;
+  openingPayable: number;
+  purchasesInPeriod: number;
+  paymentsMade: number;
+  closingPayable: number;
+  overdue: boolean;
+  daysOverdue?: number;
+}
+
+// KPI Cards
+export interface FinancialKPI {
+  totalReceipts: number;
+  totalPayments: number;
+  netCashFlow: number;
+  openingBalance: number;
+  closingBalance: number;
+  receiptGrowth: number; // % vs previous period
+  paymentGrowth: number;
+  cashFlowGrowth: number;
+}
+
+// Profit & Loss
+export interface ProfitLossLine {
+  key: string;
+  label: string;
+  currentPeriod: number;
+  previousPeriod: number;
+  growth: number; // %
+  type: 'revenue' | 'expense' | 'subtotal' | 'profit';
+}
+
+export interface ProfitLossReport {
+  lines: ProfitLossLine[];
+  totalRevenue: number;
+  totalExpenses: number;
+  netProfit: number;
+}
+
+// Cash Book Entry
+export interface CashBookEntry {
+  id: number;
+  date: string;
+  code: string; // Phiếu code
+  type: 'receipt' | 'payment';
+  description: string;
+  party: string; // Customer/Supplier/User
+  amount: number;
+  paymentMethod: string;
+  createdBy: string;
+  status: string;
+}
+
+export interface FinancialReport {
+  period: {
+    fromDate: string;
+    toDate: string;
+    days: number;
+  };
+
+  kpi: FinancialKPI;
+  profitLoss: ProfitLossReport;
+  cashLedger: CashFlow[];
+  receiptsByType: CashFlowByType[];
+  paymentsByType: CashFlowByType[];
+  paymentMethods: PaymentBreakdown[];
+  cashBookEntries: CashBookEntry[];
+  customerDebts: DebtStatus[];
+  supplierDebts: SupplierDebt[];
 }
 
 // ========== STAFF PERFORMANCE ==========
@@ -112,6 +233,7 @@ export interface TopCustomer {
   totalRevenue: number; // Tổng mua
   totalPaid: number; // Tổng đã trả
   orderCount: number;
+  totalOrders: number;
   currentDebt: number; // Công nợ hiện tại (quan trọng!)
 }
 

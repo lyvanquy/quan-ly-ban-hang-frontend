@@ -1,15 +1,6 @@
-/**
- * Revenue Report Exporter V2
- * Xuất báo cáo doanh thu sang Excel với 2 sheets chính
- * Sheet 1: Báo Cáo Tổng Hợp Đơn Hàng
- * Sheet 2: Chi Tiết Doanh Thu Theo Sản Phẩm
- * Toàn bộ Tiếng Việt - không code
- */
-
 import * as XLSX from "xlsx";
 import type { RevenueReport } from "@/types/report.types";
-import { formatCurrencyVND, formatNumber, formatPercentage } from "@/types/report.types";
-
+import { formatCurrency, formatNumber } from "./utils";
 interface ExportOptions {
   title: string;
   fromDate?: string;
@@ -17,9 +8,6 @@ interface ExportOptions {
 }
 
 export class RevenueReportExporterV2 {
-  /**
-   * Xuất báo cáo doanh thu sang Excel (2 sheets)
-   */
   static exportToExcel(data: RevenueReport, options: ExportOptions) {
     try {
       const wb = XLSX.utils.book_new();
@@ -41,9 +29,6 @@ export class RevenueReportExporterV2 {
     }
   }
 
-  /**
-   * Sheet 1: Báo Cáo Tổng Hợp Đơn Hàng
-   */
   private static addSalesOverviewSheet(wb: XLSX.WorkBook, data: RevenueReport, options: ExportOptions) {
     const timestamp = new Date().toLocaleDateString("vi-VN") + " " + new Date().toLocaleTimeString("vi-VN");
 
@@ -84,13 +69,13 @@ export class RevenueReportExporterV2 {
       order.customerName,
       this.getChannelLabel(order.salesChannel),
       order.staffName,
-      formatCurrencyVND(order.totalAmount),
-      formatCurrencyVND(order.discountAmount),
-      formatCurrencyVND(order.taxAmount),
-      formatCurrencyVND(order.shippingFee),
-      formatCurrencyVND(order.finalAmount),
-      formatCurrencyVND(order.paidAmount),
-      formatCurrencyVND(order.debtAmount),
+      formatCurrency(order.totalAmount),
+      formatCurrency(order.discountAmount),
+      formatCurrency(order.taxAmount),
+      formatCurrency(order.shippingFee),
+      formatCurrency(order.finalAmount),
+      formatCurrency(order.paidAmount),
+      formatCurrency(order.debtAmount),
       this.getOrderStatusLabel(order.orderStatus),
       this.getPaymentStatusLabel(order.paymentStatus),
     ]);
@@ -104,13 +89,13 @@ export class RevenueReportExporterV2 {
       "",
       "",
       "",
-      formatCurrencyVND(data.summary.grossRevenue),
-      formatCurrencyVND(data.summary.totalDiscount),
-      formatCurrencyVND(data.summary.totalTax),
-      formatCurrencyVND(data.summary.shippingFee || 0),
-      formatCurrencyVND(data.summary.netRevenue),
-      formatCurrencyVND(data.summary.paidAmount),
-      formatCurrencyVND(data.summary.debtAmount),
+      formatCurrency(data.summary.grossRevenue),
+      formatCurrency(data.summary.totalDiscount),
+      formatCurrency(data.summary.totalTax),
+      formatCurrency(data.summary.shippingFee || 0),
+      formatCurrency(data.summary.netRevenue),
+      formatCurrency(data.summary.paidAmount),
+      formatCurrency(data.summary.debtAmount),
       "",
       ""
     ];
@@ -180,9 +165,6 @@ export class RevenueReportExporterV2 {
     XLSX.utils.book_append_sheet(wb, ws, "Báo Cáo Đơn Hàng");
   }
 
-  /**
-   * Sheet 2: Chi Tiết Doanh Thu Theo Sản Phẩm
-   */
   private static addProductDetailsSheet(wb: XLSX.WorkBook, data: RevenueReport, options: ExportOptions) {
     const timestamp = new Date().toLocaleDateString("vi-VN");
 
@@ -229,7 +211,7 @@ export class RevenueReportExporterV2 {
           formatNumber(product.quantity),
           "",
           "",
-          formatCurrencyVND(product.revenue),
+          formatCurrency(product.revenue),
           "",
           "",
           "",
@@ -249,7 +231,7 @@ export class RevenueReportExporterV2 {
       formatNumber(data.productPerformance?.reduce((sum, p) => sum + p.quantity, 0) || 0),
       "",
       "",
-      formatCurrencyVND(data.summary.netRevenue),
+      formatCurrency(data.summary.netRevenue),
       "",
       "",
       ""
@@ -317,8 +299,6 @@ export class RevenueReportExporterV2 {
 
     XLSX.utils.book_append_sheet(wb, ws, "Chi Tiết Sản Phẩm");
   }
-
-  // ==================== Helper Methods ====================
 
   private static getChannelLabel(channel: string): string {
     const labels: Record<string, string> = {

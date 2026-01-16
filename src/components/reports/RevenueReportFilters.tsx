@@ -18,7 +18,6 @@ export default function RevenueReportFilters({
 }: RevenueReportFiltersProps) {
   const datePresets = useReportDatePresets();
   
-  // Mặc định: 30 ngày gần nhất
   const defaultPreset = datePresets[datePresets.length - 1];
 
   const [filters, setFilters] = useState<RevenueReportFilters>({
@@ -119,11 +118,11 @@ export default function RevenueReportFilters({
 
         {/* Action Buttons */}
         <div className="flex gap-2">
-          <Button variant="primary" onClick={handleApply}>
+          <Button variant="primary" size="ssmm" onClick={handleApply}>
             <Search className="mr-2 h-4 w-4" />
             Áp dụng
           </Button>
-          <Button variant="outline" onClick={handleReset}>
+          <Button variant="outline" size="ssmm" onClick={handleReset}>
             <RotateCcw className="mr-2 h-4 w-4" />
             Đặt lại
           </Button>

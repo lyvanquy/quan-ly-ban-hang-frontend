@@ -1,13 +1,9 @@
-/**
- * Revenue Report Exporter
- * Hỗ trợ xuất báo cáo doanh thu sang Excel, PDF, A5 với định dạng chuyên nghiệp
- */
-
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { RevenueReport } from "@/types/report.types";
-import { formatCurrencyVND, formatNumber, formatPercentage } from "@/types/report.types";
+import { formatPercentage } from "@/types/report.types";
+import { formatCurrency, formatNumber } from "./utils";
 
 interface ExportOptions {
   title: string;
@@ -17,9 +13,6 @@ interface ExportOptions {
 }
 
 export class RevenueReportExporter {
-  /**
-   * Xuất báo cáo doanh thu sang Excel với tất cả tabs
-   */
   static exportToExcel(data: RevenueReport, options: ExportOptions) {
     try {
       const wb = XLSX.utils.book_new();
@@ -53,9 +46,6 @@ export class RevenueReportExporter {
     }
   }
 
-  /**
-   * Xuất báo cáo doanh thu sang PDF A4 (full report)
-   */
   static exportToPDFA4(data: RevenueReport, options: ExportOptions) {
     try {
       const doc = new jsPDF({
@@ -102,9 +92,6 @@ export class RevenueReportExporter {
     }
   }
 
-  /**
-   * Xuất báo cáo doanh thu sang PDF A5 (in ấn nhỏ gọn)
-   */
   static exportToPDFA5(data: RevenueReport, options: ExportOptions) {
     try {
       const doc = new jsPDF({
@@ -151,11 +138,11 @@ export class RevenueReportExporter {
       doc.setFontSize(7);
       doc.setFont("helvetica", "normal");
       const kpis = [
-        ["Tổng doanh thu:", formatCurrencyVND(data.summary.grossRevenue)],
-        ["Thực thu:", formatCurrencyVND(data.summary.netRevenue)],
-        ["Lợi nhuận:", formatCurrencyVND(data.summary.paidAmount)],
+        ["Tổng doanh thu:", formatCurrency(data.summary.grossRevenue)],
+        ["Thực thu:", formatCurrency(data.summary.netRevenue)],
+        ["Lợi nhuận:", formatCurrency(data.summary.paidAmount)],
         ["Tổng đơn hàng:", formatNumber(data.summary.totalOrders)],
-        ["Công nợ:", formatCurrencyVND(data.summary.debtAmount)],
+        ["Công nợ:", formatCurrency(data.summary.debtAmount)],
       ];
 
       kpis.forEach(([label, value]) => {
@@ -177,7 +164,7 @@ export class RevenueReportExporter {
         const tableData = topProducts.map((p) => [
           p.productName.substring(0, 12),
           formatNumber(p.quantity),
-          formatCurrencyVND(p.revenue).substring(0, 12),
+          formatCurrency(p.revenue).substring(0, 12),
         ]);
 
         autoTable(doc, {
@@ -223,7 +210,7 @@ export class RevenueReportExporter {
   private static addSummarySheet(wb: XLSX.WorkBook, data: RevenueReport, options: ExportOptions) {
     const timestamp = new Date().toLocaleDateString("vi-VN") + " " + new Date().toLocaleTimeString("vi-VN");
     
-    const summaryData = [
+    const summaryData: string[][] = [
       ["BÁOCÁO DOANH THU BÁN HÀNG", ""],
       ["", ""],
       ["Kỳ báo cáo:", `${options.fromDate} đến ${options.toDate}`],
@@ -232,14 +219,14 @@ export class RevenueReportExporter {
       ["", ""],
       ["Chỉ Số", "Giá Trị"],
       ["─────────────────────────────────", "─────────────────────────"],
-      ["Doanh Thu Tổng", formatCurrencyVND(data.summary.grossRevenue)],
-      ["Chiết Khấu", formatCurrencyVND(data.summary.totalDiscount)],
-      ["Thuế", formatCurrencyVND(data.summary.totalTax)],
-      ["Phí Vận Chuyển", formatCurrencyVND(data.summary.shippingFee || 0)],
-      ["Thực Thu", formatCurrencyVND(data.summary.netRevenue)],
-      ["Đã Thanh Toán", formatCurrencyVND(data.summary.paidAmount)],
-      ["Công Nợ Phải Thu", formatCurrencyVND(data.summary.debtAmount)],
-      ["Giá Trị Trung Bình/Đơn", formatCurrencyVND(data.summary.averageOrderValue)],
+      ["Doanh Thu Tổng", formatCurrency(data.summary.grossRevenue)],
+      ["Chiết Khấu", formatCurrency(data.summary.totalDiscount)],
+      ["Thuế", formatCurrency(data.summary.totalTax)],
+      ["Phí Vận Chuyển", formatCurrency(data.summary.shippingFee || 0)],
+      ["Thực Thu", formatCurrency(data.summary.netRevenue)],
+      ["Đã Thanh Toán", formatCurrency(data.summary.paidAmount)],
+      ["Công Nợ Phải Thu", formatCurrency(data.summary.debtAmount)],
+      ["Giá Trị Trung Bình/Đơn", formatCurrency(data.summary.averageOrderValue)],
       ["Tổng Số Đơn Hàng", formatNumber(data.summary.totalOrders)],
       ["", ""],
       ["Ghi Chú:", ""],
@@ -248,7 +235,7 @@ export class RevenueReportExporter {
       ["- Công Nợ = Thực thu - Đã thanh toán", ""],
     ];
 
-    const ws = XLSX.utils.json_to_sheet(summaryData, { header: 1 });
+    const ws = XLSX.utils.aoa_to_sheet(summaryData);
     ws["!cols"] = [{ wch: 35 }, { wch: 30 }];
     
     // Styling: Bold title rows
@@ -267,13 +254,13 @@ export class RevenueReportExporter {
       "Khách Hàng": order.customerName,
       "Nhân Viên": order.staffName,
       "Kênh Bán": order.salesChannel ? this.getChannelLabel(order.salesChannel) : "N/A",
-      "Doanh Thu": formatCurrencyVND(order.totalAmount),
-      "Chiết Khấu": formatCurrencyVND(order.discountAmount),
-      "Thuế": formatCurrencyVND(order.taxAmount),
-      "Phí Vận Chuyển": formatCurrencyVND(order.shippingFee),
-      "Thực Thu": formatCurrencyVND(order.finalAmount),
-      "Đã Thanh Toán": formatCurrencyVND(order.paidAmount),
-      "Công Nợ": formatCurrencyVND(order.debtAmount),
+      "Doanh Thu": formatCurrency(order.totalAmount),
+      "Chiết Khấu": formatCurrency(order.discountAmount),
+      "Thuế": formatCurrency(order.taxAmount),
+      "Phí Vận Chuyển": formatCurrency(order.shippingFee),
+      "Thực Thu": formatCurrency(order.finalAmount),
+      "Đã Thanh Toán": formatCurrency(order.paidAmount),
+      "Công Nợ": formatCurrency(order.debtAmount),
       "Trạng Thái TT": this.getPaymentStatusLabel(order.paymentStatus),
       "Hình Thức TT": order.paymentMethod || "N/A",
       "Trạng Thái Đơn": this.getOrderStatusLabel(order.orderStatus),
@@ -296,7 +283,7 @@ export class RevenueReportExporter {
       "Tên Sản Phẩm": p.productName,
       "Đơn Vị Tính": p.unit,
       "Số Lượng Bán": formatNumber(p.quantity),
-      "Doanh Thu": formatCurrencyVND(p.revenue),
+      "Doanh Thu": formatCurrency(p.revenue),
       "Tỷ Trọng %": formatPercentage(p.percentage),
     }));
 
@@ -310,8 +297,8 @@ export class RevenueReportExporter {
       "Mã Khách": c.customerCode,
       "Tên Khách Hàng": c.customerName,
       "Số Đơn": formatNumber(c.totalOrders),
-      "Tổng Doanh Thu": formatCurrencyVND(c.totalRevenue),
-      "Công Nợ Hiện Tại": formatCurrencyVND(c.currentDebt),
+      "Tổng Doanh Thu": formatCurrency(c.totalRevenue),
+      "Công Nợ Hiện Tại": formatCurrency(c.currentDebt),
     }));
 
     const ws = XLSX.utils.json_to_sheet(customersData);
@@ -322,7 +309,7 @@ export class RevenueReportExporter {
   private static addChannelSheet(wb: XLSX.WorkBook, data: RevenueReport) {
     const channelData = (data.byChannel || []).map((c) => ({
       "Kênh Bán": this.getChannelLabel(c.channel),
-      "Doanh Thu": formatCurrencyVND(c.revenue),
+      "Doanh Thu": formatCurrency(c.revenue),
       "Số Đơn": formatNumber(c.orderCount),
       "Tỷ Trọng %": formatPercentage(c.percentage),
     }));
@@ -335,7 +322,7 @@ export class RevenueReportExporter {
   private static addTrendSheet(wb: XLSX.WorkBook, data: RevenueReport) {
     const trendData = (data.trendData || []).map((t) => ({
       "Ngày": t.date,
-      "Doanh Thu": formatCurrencyVND(t.revenue),
+      "Doanh Thu": formatCurrency(t.revenue),
       "Số Đơn": formatNumber(t.orders),
     }));
 
@@ -375,12 +362,12 @@ export class RevenueReportExporter {
     y += 8;
 
     const kpis = [
-      { label: "Tổng Doanh Thu", value: formatCurrencyVND(data.summary.grossRevenue) },
-      { label: "Thực Thu", value: formatCurrencyVND(data.summary.netRevenue) },
-      { label: "Lợi Nhuận", value: formatCurrencyVND(data.summary.paidAmount) },
+      { label: "Tổng Doanh Thu", value: formatCurrency(data.summary.grossRevenue) },
+      { label: "Thực Thu", value: formatCurrency(data.summary.netRevenue) },
+      { label: "Lợi Nhuận", value: formatCurrency(data.summary.paidAmount) },
       { label: "Tổng Đơn Hàng", value: formatNumber(data.summary.totalOrders) },
-      { label: "Tiền Chiết Khấu", value: formatCurrencyVND(data.summary.totalDiscount) },
-      { label: "Công Nợ", value: formatCurrencyVND(data.summary.debtAmount) },
+      { label: "Tiền Chiết Khấu", value: formatCurrency(data.summary.totalDiscount) },
+      { label: "Công Nợ", value: formatCurrency(data.summary.debtAmount) },
     ];
 
     doc.setFontSize(9);
@@ -408,7 +395,7 @@ export class RevenueReportExporter {
 
       const channelRows = data.byChannel.map((c) => [
         this.getChannelLabel(c.channel),
-        formatCurrencyVND(c.revenue),
+        formatCurrency(c.revenue),
         formatNumber(c.orderCount),
         formatPercentage(c.percentage),
       ]);
@@ -449,8 +436,8 @@ export class RevenueReportExporter {
       o.orderDate,
       o.customerName,
       o.staffName,
-      formatCurrencyVND(o.totalAmount),
-      formatCurrencyVND(o.finalAmount),
+      formatCurrency(o.totalAmount),
+      formatCurrency(o.finalAmount),
       o.paymentStatus === "paid" ? "Đã thanh toán" : o.paymentStatus === "partial" ? "Thanh toán một phần" : "Chưa thanh toán",
     ]);
 
@@ -488,7 +475,7 @@ export class RevenueReportExporter {
       p.productName,
       p.unit,
       formatNumber(p.quantity),
-      formatCurrencyVND(p.revenue),
+      formatCurrency(p.revenue),
       formatPercentage(p.percentage),
     ]);
 
@@ -526,8 +513,8 @@ export class RevenueReportExporter {
       c.customerCode,
       c.customerName,
       formatNumber(c.totalOrders),
-      formatCurrencyVND(c.totalRevenue),
-      formatCurrencyVND(c.currentDebt),
+      formatCurrency(c.totalRevenue),
+      formatCurrency(c.currentDebt),
     ]);
 
     autoTable(doc, {

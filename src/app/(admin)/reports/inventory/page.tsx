@@ -9,7 +9,7 @@ import InventoryCharts from "@/components/reports/InventoryCharts";
 import InventoryDataTable from "@/components/reports/InventoryDataTable";
 import BatchExpiryReport from "@/components/reports/BatchExpiryReport";
 import { exportInventoryToExcel, exportInventoryToPDF } from "@/lib/inventory-exporter";
-import { AlertCircle, FileText, Download } from "lucide-react";
+import { AlertCircle, FileText } from "lucide-react";
 
 interface ReportFilters {
   warehouseId?: number | string;
@@ -144,10 +144,10 @@ export default function InventoryReportPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-          📊 Báo Cáo Tồn Kho & Giá Trị Kho
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          Báo Cáo Tồn Kho & Giá Trị Kho
         </h1>
-        <p className="mt-2 text-gray-600 dark:text-gray-400">
+        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
           Theo dõi tình hình tồn kho, giá trị kho, nhập-xuất theo kỳ, và hạn sử dụng lô hàng
         </p>
       </div>

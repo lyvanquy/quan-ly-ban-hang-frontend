@@ -10,9 +10,9 @@ import ProductionReportFilters from "@/components/reports/ProductionReportFilter
 import ProductionKPICards from "@/components/reports/ProductionKPICards";
 import ProductionCharts from "@/components/reports/ProductionCharts";
 import ProductionDataTables from "@/components/reports/ProductionDataTables";
-import PageBreadCrumb from "@/components/common/PageBreadCrumb";
 import { Factory } from "lucide-react";
 import type { ProductionReportFilters as ProdFilters } from "@/types/report.types";
+import { Product, User, Warehouse } from "@/types";
 
 export default function ProductionReportPage() {
   const queryClient = useQueryClient();
@@ -32,8 +32,11 @@ export default function ProductionReportPage() {
       : undefined
   );
   const { data: productsData } = useProducts();
+  const products = productsData?.data as unknown as Product[] || [];
   const { data: warehousesData } = useWarehouses();
+  const warehouses = warehousesData?.data as unknown as Warehouse[] || [];
   const { data: usersData } = useUsers({ limit: 100 });
+  const users = usersData?.data as unknown as User[] || [];
 
   const handleFilterChange = (newFilters: ProdFilters) => {
     queryClient.invalidateQueries({ queryKey: ["reports", "production"] });
@@ -43,14 +46,6 @@ export default function ProductionReportPage() {
 
   return (
     <div className="space-y-6">
-      {/* Breadcrumb */}
-      <PageBreadCrumb
-        pages={[
-          { name: "Báo cáo", href: "#" },
-          { name: "Báo cáo Sản xuất", href: "#" },
-        ]}
-      />
-
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -67,9 +62,9 @@ export default function ProductionReportPage() {
       <ProductionReportFilters
         onFilterChange={handleFilterChange}
         initialFilters={filters}
-        products={productsData?.data || []}
-        warehouses={warehousesData?.data || []}
-        staff={usersData?.data || []}
+        products={products || []}
+        warehouses={warehouses || []}
+        staff={users || []}
       />
 
       {/* Loading State */}

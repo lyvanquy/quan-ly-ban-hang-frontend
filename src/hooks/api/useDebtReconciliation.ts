@@ -54,14 +54,23 @@ export function useDebtReconciliations(filters: DebtReconciliationParams) {
     },
     placeholderData: (previousData) => previousData,
     refetchOnWindowFocus: false,
-    
-    // 2. XÓA hoặc COMMENT dòng này đi để nó luôn load data
-    // enabled: !!filters.type, 
-    
-    // Nếu bạn muốn giữ logic "Chỉ load khi có dữ liệu cần thiết", hãy để true
-    // enabled: true 
   });
 }
+
+// Hook lấy danh sách in (Cập nhật thêm tham số type)
+export const useExportDebtMutation = () => {
+  return useMutation({
+    mutationFn: async ({ year, type }: { year: number, type: 'all' | 'customer' | 'supplier' }) => {
+      // Gọi API trực tiếp với tham số được truyền vào
+      const res = await api.get(`/smart-debt/export-list`, {
+        params: { year, type }
+      });
+      console.log(`Export data fetched for ${type}:`, res.data); // Debug log
+      // Trả về mảng dữ liệu (Fallback về rỗng nếu null)
+      return res.data?.data || (Array.isArray(res.data) ? res.data : []);
+    }
+  });
+};
 
 // ✅ Hook Lấy Chi tiết (ĐÃ SỬA CHUẨN)
 export function useDebtReconciliation(id: number | null, type: DebtType, year?: number) {

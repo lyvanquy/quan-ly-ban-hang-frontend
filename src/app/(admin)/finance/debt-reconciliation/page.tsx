@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import {
     Plus, Filter, RefreshCcw, DollarSign, Calendar, Layers,
     Activity, ShieldAlert, AlertTriangle, MapPin, Users, UserCog,
-    Search, XCircle, ArrowUpRight, ArrowDownLeft, Info, Scale // ✅ Import thêm Scale (cân) cho Điều chỉnh
+    Search, XCircle, ArrowUpRight, ArrowDownLeft, Info, Scale,
+    ChevronDown, FileDown 
 } from "lucide-react";
 
 // Import Hooks
@@ -13,7 +14,7 @@ import {
     useSyncSnapBatch,
     useSyncFullBatch,
     useDebtEmployees,
-    // useDebtProvinces // Tạm bỏ nếu dùng Input text cho linh hoạt
+    useExportDebtMutation, // ✅ Dùng Hook Mutation (Action-based)
 } from "@/hooks/api/useDebtReconciliation";
 import { useDebounce } from "@/hooks/useDebounce";
 
@@ -25,18 +26,18 @@ import DebtReconciliationModals from "@/components/finance/ReconciliationModals"
 import IntegrityWidget from "@/components/finance/IntegrityWidget";
 import { formatCurrency } from "@/lib/utils";
 
-// Types
+// Types & Utils
 import type { DebtListItem, DebtSummary, DebtReconciliationParams } from "@/types/debt-reconciliation.types";
+import { exportDebtToExcel } from "@/utils/list-debt-excel-export"; 
 
 export default function DebtReconciliationPage() {
     const isAdmin = true;
 
     // --- 1. LOCAL STATE ---
     const [searchTerm, setSearchTerm] = useState("");
-    const [provinceTerm, setProvinceTerm] = useState(""); // ✅ State riêng cho tỉnh
-    
-    // Debounce cả 2 trường search text
-    const debouncedSearch = useDebounce(searchTerm, 500); 
+    const [provinceTerm, setProvinceTerm] = useState("");
+
+    const debouncedSearch = useDebounce(searchTerm, 500);
     const debouncedProvince = useDebounce(provinceTerm, 500);
 
     const [filters, setFilters] = useState<DebtReconciliationParams>({
@@ -49,36 +50,70 @@ export default function DebtReconciliationPage() {
         province: undefined
     });
 
+    // State cho Menu Dropdown
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const menuRef = useRef<HTMLDivElement>(null);
+
     const [isMaintenanceModalOpen, setMaintenanceModalOpen] = useState(false);
     const [countdown, setCountdown] = useState(10);
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
 
-    // --- 2. DATA FETCHING ---
+    // --- 2. DATA FETCHING (LIST & STATS) ---
     const queryParams = useMemo(() => ({
         ...filters,
         search: debouncedSearch,
-        province: debouncedProvince // ✅ Truyền province đã debounce vào query
+        province: debouncedProvince
     }), [filters, debouncedSearch, debouncedProvince]);
 
     const { data: apiResponse, isLoading: isLoadingList, refetch } = useDebtReconciliations(queryParams);
     const { data: employees } = useDebtEmployees();
-    
+
     const { mutate: syncSnapBatch, isPending: isSnapping } = useSyncSnapBatch();
     const { mutate: syncFullBatch, isPending: isFulling } = useSyncFullBatch();
     const isBatchProcessing = isSnapping || isFulling;
 
-    // --- 3. LOGIC XỬ LÝ DỮ LIỆU HIỂN THỊ ---
-    const rawData = apiResponse as any; 
+    const currentViewYear = filters.year || new Date().getFullYear();
+
+    // --- 3. EXPORT EXCEL LOGIC (SỬA LẠI HOÀN TOÀN) ---
+    // Sử dụng Mutation để fetch data theo yêu cầu (On-demand)
+    const exportMutation = useExportDebtMutation();
+    const isExporting = exportMutation.isPending;
+
+    // Hàm xử lý khi bấm vào menu con
+    const handleExportClick = (type: 'all' | 'customer' | 'supplier') => {
+        setIsMenuOpen(false); // Đóng menu ngay lập tức
+
+        // Gọi API ngay tại thời điểm click với tham số 'type' cụ thể
+        // Không cần chờ State update -> Fix triệt để lỗi "Không có dữ liệu"
+        exportMutation.mutate(
+            { year: currentViewYear, type },
+            {
+                onSuccess: (data) => {
+                    // Kiểm tra và xuất file
+                    if (data && data.length > 0) {
+                        exportDebtToExcel(data, currentViewYear, type);
+                    } else {
+                        alert(`Không tìm thấy dữ liệu (${type}) để xuất file!`);
+                    }
+                },
+                onError: (error) => {
+                    console.error("Export error:", error);
+                    alert("Có lỗi xảy ra khi tải dữ liệu. Vui lòng thử lại.");
+                }
+            }
+        );
+    };
+
+    // --- 4. LOGIC XỬ LÝ DỮ LIỆU HIỂN THỊ TRÊN BẢNG ---
+    const rawData = apiResponse as any;
     const tableData: DebtListItem[] = Array.isArray(rawData) ? rawData : (Array.isArray(rawData?.data) ? rawData.data : []);
-    
-    // ✅ Ưu tiên lấy Summary từ Server (đã tách riêng, không bị ảnh hưởng bởi filter search)
+
     const backendSummary = rawData?.meta?.summary as DebtSummary | undefined;
 
-    // Fallback: Tính Client-side (chỉ khi server chưa trả về)
     const pageSummary: DebtSummary = useMemo(() => tableData.reduce((acc, item) => ({
         opening: acc.opening + Number(item.openingBalance || 0),
         increase: acc.increase + Number(item.increasingAmount || 0),
-        returnAmount: (acc.returnAmount || 0) + Number(item.returnAmount || 0), 
+        returnAmount: (acc.returnAmount || 0) + Number(item.returnAmount || 0),
         adjustmentAmount: (acc.adjustmentAmount || 0) + Number(item.adjustmentAmount || 0),
         payment: acc.payment + Number(item.decreasingAmount || 0),
         closing: acc.closing + Number(item.closingBalance || 0),
@@ -86,9 +121,8 @@ export default function DebtReconciliationPage() {
 
     const finalSummary = backendSummary || pageSummary;
     const summaryInfoText = backendSummary ? "Thống kê: Toàn hệ thống (Cố định)" : "Thống kê: Trang hiện tại";
-    const currentViewYear = filters.year || new Date().getFullYear();
 
-    // --- 4. HANDLERS ---
+    // --- 5. HANDLERS KHÁC ---
     const handleResetFilters = () => {
         setSearchTerm("");
         setProvinceTerm("");
@@ -106,6 +140,17 @@ export default function DebtReconciliationPage() {
     const updateFilter = (key: keyof DebtReconciliationParams, value: any) => {
         setFilters(prev => ({ ...prev, [key]: value, page: 1 }));
     };
+
+    // Click outside để đóng menu
+    useEffect(() => {
+        function handleClickOutside(event: any) {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsMenuOpen(false);
+            }
+        }
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+    }, [menuRef]);
 
     useEffect(() => {
         let timer: NodeJS.Timeout;
@@ -130,9 +175,57 @@ export default function DebtReconciliationPage() {
                     <p className="text-sm text-gray-500 mt-1">Quản lý và đối soát công nợ toàn hệ thống.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                    
+                    {/* --- NÚT XUẤT EXCEL (ĐÃ FIX CSS & LOGIC) --- */}
+                    <div className="relative" ref={menuRef}>
+                        <Button 
+                            // 🛑 Đã bỏ variant="outline" để fix lỗi màu nền
+                            onClick={() => setIsMenuOpen(!isMenuOpen)} 
+                            disabled={isExporting || isBatchProcessing}
+                            // 🟢 Class chuẩn: bg-green-600 + text-white + shadow-md
+                            className="gap-2 bg-green-600 hover:bg-green-700 text-white border-transparent min-w-[140px] justify-between shadow-md transition-all h-10 px-4 py-2 rounded-md"
+                        >
+                            <div className="flex items-center gap-2">
+                                {isExporting ? <span className="animate-spin">⏳</span> : <FileDown className="h-4 w-4" />}
+                                <span>Xuất Excel</span>
+                            </div>
+                            <ChevronDown className={`h-4 w-4 transition-transform ${isMenuOpen ? 'rotate-180' : ''}`} />
+                        </Button>
+
+                        {/* Menu thả xuống */}
+                        {isMenuOpen && (
+                            <div className="absolute right-0 mt-2 w-56 bg-white rounded-md shadow-xl border border-gray-200 z-50 py-1 animate-in fade-in zoom-in-95 duration-100">
+                                <button 
+                                    onClick={() => handleExportClick('all')}
+                                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 border-b border-gray-100 hover:text-blue-600 transition-colors"
+                                >
+                                    <span className="p-1 bg-blue-100 rounded text-blue-600">📑</span> 
+                                    <div>
+                                        <div className="font-medium">Toàn hệ thống</div>
+                                        <div className="text-xs text-gray-400">Khách hàng & NCC</div>
+                                    </div>
+                                </button>
+                                <button 
+                                    onClick={() => handleExportClick('customer')}
+                                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 hover:text-orange-600 transition-colors"
+                                >
+                                    <span className="p-1 bg-orange-100 rounded text-orange-600">👤</span> 
+                                    Chỉ Khách hàng
+                                </button>
+                                <button 
+                                    onClick={() => handleExportClick('supplier')}
+                                    className="w-full text-left px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-3 hover:text-purple-600 transition-colors"
+                                >
+                                    <span className="p-1 bg-purple-100 rounded text-purple-600">🏢</span> 
+                                    Chỉ Nhà cung cấp
+                                </button>
+                            </div>
+                        )}
+                    </div>
+
                     {isAdmin && (
                         <Button variant="danger" onClick={handleOpenMaintenance} isLoading={isFulling} disabled={isBatchProcessing} className="gap-2 shadow-sm opacity-90 hover:opacity-100">
-                            <ShieldAlert className="h-4 w-4" /> Tính lại toàn bộ công nợ
+                            <ShieldAlert className="h-4 w-4" /> Tính lại toàn bộ
                         </Button>
                     )}
                     <Button variant="outline" onClick={handleDailySync} isLoading={isSnapping} disabled={isBatchProcessing} className="bg-white text-indigo-600 border-indigo-200 hover:bg-indigo-50 gap-2">
@@ -152,20 +245,14 @@ export default function DebtReconciliationPage() {
                     <Info className="h-3.5 w-3.5" />
                     <span>{summaryInfoText}</span>
                 </div>
-                
-                {/* ✅ UPDATE: Grid hiển thị thêm cột mới */}
+
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                     <SummaryCard label="Nợ đầu kỳ" value={finalSummary.opening} icon={Activity} color="text-gray-600" bg="bg-white" />
                     <SummaryCard label="Tổng mua (+)" value={finalSummary.increase} icon={ArrowUpRight} color="text-blue-600" bg="bg-white" />
-                    
-                    {/* ✅ Thẻ Trả hàng */}
                     <SummaryCard label="Tổng trả hàng (-)" value={finalSummary.returnAmount} icon={ArrowDownLeft} color="text-indigo-600" bg="bg-white" />
-                    
-                    {/* ✅ Thẻ Điều chỉnh */}
                     <SummaryCard label="Điều chỉnh" value={finalSummary.adjustmentAmount} icon={Scale} color="text-purple-600" bg="bg-white" />
-                    
                     <SummaryCard label="Tổng thanh toán (-)" value={finalSummary.payment} icon={DollarSign} color="text-green-600" bg="bg-white" />
-                    
+
                     <div className="col-span-2 md:col-span-1 lg:col-span-1 rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm flex flex-col justify-center">
                         <div className="flex items-center gap-2 text-xs font-bold uppercase text-red-600 mb-1">
                             <AlertTriangle className="h-4 w-4" /> Nợ phải thu
@@ -177,7 +264,7 @@ export default function DebtReconciliationPage() {
                 </div>
             </div>
 
-            {/* FILTER BAR */}
+            {/* FILTER BAR (Giữ nguyên) */}
             <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
                 <div className="flex flex-col md:flex-row gap-4">
                     <div className="w-full md:w-[180px] relative group">
@@ -249,7 +336,6 @@ export default function DebtReconciliationPage() {
                         </select>
                     </div>
 
-                    {/* ✅ Lọc Tỉnh/Thành bằng Input Text (Tìm kiếm gần đúng) */}
                     <div className="relative">
                         <MapPin className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
                         <input
@@ -277,10 +363,10 @@ export default function DebtReconciliationPage() {
             </div>
 
             <DebtReconciliationTable data={tableData} isLoading={isLoadingList} />
-            
-            <DebtReconciliationModals 
-                isCreateOpen={isCreateModalOpen} 
-                closeCreate={() => setCreateModalOpen(false)} 
+
+            <DebtReconciliationModals
+                isCreateOpen={isCreateModalOpen}
+                closeCreate={() => setCreateModalOpen(false)}
             />
 
             <Modal isOpen={isMaintenanceModalOpen} onClose={() => setMaintenanceModalOpen(false)} className="max-w-md p-0 rounded-xl" showCloseButton={true}>

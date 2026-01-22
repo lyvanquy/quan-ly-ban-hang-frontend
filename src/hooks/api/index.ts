@@ -21,6 +21,7 @@ export * from "./useInventory";
 
 // Warehouses
 export * from "./useWarehouses";
+export * from "./useNews";
 
 // Sales
 export * from "./useSales";

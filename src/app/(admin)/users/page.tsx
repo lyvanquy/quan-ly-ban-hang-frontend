@@ -2,13 +2,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useUsers, useDeleteUser, useWarehouses, useRoles, useChangeUserPassword, useUpdateUserStatus } from "@/hooks/api";
+import { useUsers, useDeleteUser, useWarehouses, useRoles, useChangeUserPassword, useUpdateUserStatus, useToggleCanEditProfile } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Badge, { BadgeColor } from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { ApiResponse, User, UserStatus, Warehouse } from "@/types";
-import { Eye, Trash2, Users, UserCheck, UserX, Lock, Key, MoreVertical, Star, Download, Plus, X, RotateCcw, Search, Edit, EyeOff } from "lucide-react";
+import { Eye, Trash2, Users, UserCheck, UserX, Lock, Key, MoreVertical, Star, Download, Plus, X, RotateCcw, Search, Edit, EyeOff, Shield } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
@@ -54,6 +54,7 @@ export default function UsersPage() {
   const deleteUser = useDeleteUser();
   const changePassword = useChangeUserPassword();
   const updateStatus = useUpdateUserStatus();
+  const toggleCanEditProfile = useToggleCanEditProfile();
 
   // Fetch users & warehouses
   const { data: responseWrapper, isLoading, error } = useUsers({
@@ -793,6 +794,27 @@ export default function UsersPage() {
                               <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
                                 <Key className="h-4 w-4" />
                                 <span>Đổi mật khẩu</span>
+                              </div>
+                            </DropdownItem>
+                          </Can>
+
+                          {/* Toggle Can Edit Profile */}
+                          <Can permission="update_user">
+                            <DropdownItem
+                              onItemClick={() => {
+                                toggleCanEditProfile.mutate({
+                                  id: user.id,
+                                  canEditProfile: !user.canEditProfile,
+                                });
+                                setOpenDropdown(null);
+                              }}
+                              className="dark:hover:bg-gray-700 dark:text-gray-300"
+                            >
+                              <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
+                                <Shield className="h-4 w-4" />
+                                <span>
+                                  {user.canEditProfile ? "Tắt" : "Cho phép"} sửa hồ sơ
+                                </span>
                               </div>
                             </DropdownItem>
                           </Can>

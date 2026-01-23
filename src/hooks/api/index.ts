@@ -71,6 +71,9 @@ export * from "./usePromotions";
 // Roles
 export * from "./useRoles";
 
+// User Permissions
+export * from "./useUserPermissions";
+
 // Attendance
 export * from "./useAttendance";
 

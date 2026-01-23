@@ -33,6 +33,15 @@ const navItems: NavItem[] = [
     path: "/",
   },
   {
+    icon: <GroupIcon />,
+    name: "Khách hàng & CSKH",
+    subItems: [
+      { name: "Khách hàng", path: "/customers", pro: false },
+      { name: "Phiếu hỗ trợ", path: "/ticket", pro: false },
+      { name: "Nhiệm vụ CSKH", path: "/GET_TASK", pro: false },
+    ],
+  },
+  {
     icon: <BoxCubeIcon />,
     name: "Kho hàng",
     subItems: [
@@ -78,7 +87,6 @@ const navItems: NavItem[] = [
     name: "Bán hàng",
     subItems: [
       { name: "Đơn hàng", path: "/sales/orders", pro: false },
-      { name: "Khách hàng", path: "/customers", pro: false },
       { name: "Giao hàng", path: "/sales/deliveries", pro: false },
     ],
   },
@@ -133,19 +141,12 @@ const othersItems: NavItem[] = [
     ],
   },
   {
-    icon: <BellIcon />,
-    name: "Thông báo",
-    path: "/notifications",
-  },
-  {
     icon: <PlugInIcon />,
     name: "Cài đặt",
     subItems: [
       { name: "Hồ sơ cá nhân", path: "/profile", pro: false },
       { name: "Vai trò & Quyền", path: "/settings/roles", pro: false },
-      { name: "Thông tin công ty", path: "/settings/company", pro: false },
-      { name: "Cài đặt thông báo", path: "/settings/notifications", pro: false },
-      { name: "Cấu hình hệ thống", path: "/settings/system", pro: false },
+      { name: "Cài đặt hệ thống", path: "/settings/system", pro: false },
     ],
   },
 ];

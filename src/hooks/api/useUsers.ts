@@ -227,6 +227,30 @@ export function useDeleteAvatar() {
   });
 }
 
+// Toggle User Can Edit Profile
+export function useToggleCanEditProfile() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, canEditProfile }: { id: number; canEditProfile: boolean }) => {
+      const response = await api.patch<ApiResponse<User>>(
+        `/users/${id}`,
+        { canEditProfile }
+      );
+      return response;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: userKeys.detail(variables.id) });
+      const text = variables.canEditProfile ? "cho phép" : "tắt";
+      toast.success(`${text} chỉnh sửa hồ sơ thành công!`);
+    },
+    onError: (error: any) => {
+      toast.error(error?.error?.message || "Cập nhật thất bại!");
+    },
+  });
+}
+
 // Get User Activity Logs
 export interface ActivityLog {
   id: string;

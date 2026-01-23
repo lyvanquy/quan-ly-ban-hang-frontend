@@ -13,6 +13,13 @@ import {
   useUserActivityLogs,
   ActivityLogsResponse,
 } from "@/hooks/api/useUsers";
+import {
+  useUserPermissions,
+  useUserEffectivePermissions,
+  useAllPermissions,
+  useAssignUserPermission,
+  useRevokeUserPermission,
+} from "@/hooks/api/useUserPermissions";
 import { Can } from "@/components/auth";
 import UserStatusBadge, {
   GenderDisplay,
@@ -64,8 +71,10 @@ export default function UserDetailPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [activeTab, setActiveTab] = useState<"activity" | "attendance" | "salary" | "performance">("activity");
+  const [activeTab, setActiveTab] = useState<"activity" | "attendance" | "salary" | "performance" | "permissions">("activity");
   const [showDeleteAvatarConfirm, setShowDeleteAvatarConfirm] = useState(false);
+  const [showPermissionDialog, setShowPermissionDialog] = useState(false);
+  const [selectedPermissions, setSelectedPermissions] = useState<number[]>([]);
   const [showDeleteUserConfirm, setShowDeleteUserConfirm] = useState(false);
   const [avatarValidationError, setAvatarValidationError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -75,6 +84,21 @@ export default function UserDetailPage() {
   // Fetch activity logs
   const { data: activityLogsDataWrapper, isLoading: isLoadingLogs } = useUserActivityLogs(id);
   const activityLogsData = activityLogsDataWrapper as unknown as ActivityLogsResponse;
+
+  // Fetch user permissions
+  const { data: userPermissionsResponse, isLoading: isLoadingUserPermissions } = useUserPermissions(id);
+  const userPermissions = userPermissionsResponse as unknown as any[] || [];
+
+  const { data: effectivePermissionsResponse } = useUserEffectivePermissions(id);
+  const effectivePermissions = (effectivePermissionsResponse as any)?.effectivePermissions;
+  const rolePermissions = (effectivePermissionsResponse as any)?.rolePermissions as any[];
+
+  const { data: allPermissionsResponseWrapper } = useAllPermissions();
+  const allPermissionsResponse = allPermissionsResponseWrapper as any;
+
+
+  const assignPermission = useAssignUserPermission(id);
+  const revokePermission = useRevokeUserPermission(id);
 
   const handleStatusChange = async () => {
     try {
@@ -708,6 +732,19 @@ export default function UserDetailPage() {
             >
               Hiệu suất
             </button>
+
+            <Can permission="update_user">
+              <button
+                onClick={() => setActiveTab("permissions")}
+                className={`py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
+                  activeTab === "permissions"
+                    ? "border-blue-500 text-blue-600 dark:text-blue-400"
+                    : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                }`}
+              >
+                Quyền chi tiết
+              </button>
+            </Can>
           </div>
         </div>
 
@@ -781,8 +818,201 @@ export default function UserDetailPage() {
               </div>
             </div>
           )}
+
+          {/* Permissions Tab */}
+          {activeTab === "permissions" && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+                  Quyền chi tiết
+                </h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Gán quyền riêng cho người dùng này, vượt quá quyền của vai trò
+                </p>
+              </div>
+
+              {/* Role Permissions Info */}
+              {effectivePermissions && (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
+                  <h4 className="font-semibold text-blue-900 dark:text-blue-300 mb-2">
+                    📋 Quyền từ vai trò
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {rolePermissions.length > 0 ? (
+                      rolePermissions.map((perm) => (
+                        <span key={perm} className="px-2 py-1 rounded bg-blue-100 text-blue-700 text-xs font-medium dark:bg-blue-900/40 dark:text-blue-300">
+                          {perm}
+                        </span>
+                      ))
+                    ) : (
+                      <p className="text-sm text-blue-700 dark:text-blue-400">Không có quyền từ vai trò</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Current User Permissions */}
+              {isLoadingUserPermissions ? (
+                <div className="text-center py-8">
+                  <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-3">
+                    Quyền được gán riêng
+                  </h4>
+                  {userPermissions.length > 0 ? (
+                    <div className="space-y-2">
+                      {userPermissions.map((perm) => (
+                        <div key={perm.permissionId} className="flex items-center justify-between p-2 rounded border border-gray-100 dark:border-gray-700">
+                          <div>
+                            <p className="font-medium text-gray-900 dark:text-white">{perm.permissionName}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400">{perm.permissionKey}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-xs px-2 py-1 rounded font-medium ${
+                              perm.grantType === 'grant' 
+                                ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                                : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                            }`}>
+                              {perm.grantType === 'grant' ? 'Cho phép' : 'Bỏ quyền'}
+                            </span>
+                            <button
+                              onClick={() => revokePermission.mutate(perm.permissionId)}
+                              disabled={revokePermission.isPending}
+                              className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-sm font-medium disabled:opacity-50"
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">Chưa có quyền được gán riêng</p>
+                  )}
+                </div>
+              )}
+
+              {/* Add Permission Button */}
+              <button
+                onClick={() => {
+                  setSelectedPermissions([]);
+                  setShowPermissionDialog(true);
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                ➕ Thêm quyền
+              </button>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Permission Assignment Dialog */}
+      {showPermissionDialog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-6xl max-h-[90vh] overflow-y-auto rounded-lg border border-gray-200 bg-white p-4 sm:p-6 dark:border-gray-700 dark:bg-gray-900">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                Gán quyền cho {user.fullName}
+              </h3>
+              <button
+                onClick={() => {
+                  setShowPermissionDialog(false);
+                  setSelectedPermissions([]);
+                }}
+                className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Permissions Grid - Responsive */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
+              {allPermissionsResponse?.grouped ? (
+                Object.entries(allPermissionsResponse.grouped).map(([module, permissions]: [string, any]) => (
+                  <div key={module} className="border border-gray-200 dark:border-gray-700 rounded-lg p-3 bg-gray-50 dark:bg-gray-800">
+                    <h4 className="font-semibold text-gray-900 dark:text-white mb-3 text-xs sm:text-sm leading-tight">
+                      {module === 'finance' && '💰 Tài chính'}
+                      {module === 'hr' && '👥 Nhân sự'}
+                      {module === 'sales' && '📊 Bán hàng'}
+                      {module === 'warehouse' && '📦 Kho'}
+                      {module === 'procurement' && '🛒 Mua hàng'}
+                      {module === 'production' && '🏭 Sản xuất'}
+                      {module === 'products' && '📱 Sản phẩm'}
+                      {module === 'reports' && '📈 Báo cáo'}
+                      {module === 'users' && '👤 Người dùng'}
+                      {module === 'suppliers' && '🤝 Nhà cung cấp'}
+                      {module === 'settings' && '⚙️ Cài đặt'}
+                      {module === 'system' && '🖥️ Hệ thống'}
+                      {!['finance', 'hr', 'sales', 'warehouse', 'procurement', 'production', 'products', 'reports', 'users', 'suppliers', 'settings', 'system'].includes(module) && module}
+                    </h4>
+                    <div className="space-y-1.5">
+                      {permissions.map((perm: any) => {
+                        const isAlreadyAssigned = userPermissions.some(up => up.permissionId === perm.id);
+                        const isSelected = selectedPermissions.includes(perm.id);
+                        return (
+                          <label key={perm.id} className="flex items-start gap-2 p-1.5 rounded hover:bg-white dark:hover:bg-gray-700 cursor-pointer transition">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedPermissions([...selectedPermissions, perm.id]);
+                                } else {
+                                  setSelectedPermissions(selectedPermissions.filter(id => id !== perm.id));
+                                }
+                              }}
+                              disabled={isAlreadyAssigned}
+                              className="w-3.5 h-3.5 rounded border-gray-300 cursor-pointer mt-0.5 flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-gray-900 dark:text-white text-xs leading-tight">{perm.permissionName}</p>
+                              <p className="text-xs text-gray-500 dark:text-gray-400 break-words">{perm.permissionKey}</p>
+                              {isAlreadyAssigned && (
+                                <span className="text-xs text-gray-500 dark:text-gray-400 italic">Đã gán</span>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-gray-500 dark:text-gray-400 text-sm col-span-full">Không có quyền nào khả dụng</p>
+              )}
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex items-center justify-end gap-2 sm:gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+              <button
+                onClick={() => {
+                  setShowPermissionDialog(false);
+                  setSelectedPermissions([]);
+                }}
+                className="rounded-lg border border-gray-300 bg-white px-3 sm:px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={async () => {
+                  for (const permId of selectedPermissions) {
+                    await assignPermission.mutateAsync({ permissionId: permId, grantType: 'grant' });
+                  }
+                  setShowPermissionDialog(false);
+                  setSelectedPermissions([]);
+                }}
+                disabled={selectedPermissions.length === 0 || assignPermission.isPending}
+                className="rounded-lg bg-blue-600 px-3 sm:px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {assignPermission.isPending ? 'Đang lưu...' : `Lưu (${selectedPermissions.length})`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Avatar Validation Error Toast */}
       {avatarValidationError && (

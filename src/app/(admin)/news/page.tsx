@@ -19,6 +19,7 @@ import Button from "@/components/ui/button/Button";
 import Badge from "@/components/ui/badge/Badge";
 import Pagination from "@/components/tables/Pagination";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import VideoUpload from "@/components/news/VideoUpload";
 import { Plus, Edit, Trash2, CheckCircle, Archive, Loader2 } from "lucide-react";
 import { generateSlug } from "@/lib/utils";
 
@@ -446,19 +447,12 @@ export default function NewsManagementPage() {
                                 </div>
 
                                 {contentType === "video" && (
-                                    <div>
-                                        <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            URL Video (YouTube) *
-                                        </label>
-                                        <input
-                                            {...register("videoUrl")}
-                                            placeholder="https://www.youtube.com/watch?v=..."
-                                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                        />
-                                        {errors.videoUrl && (
-                                            <p className="mt-1 text-xs text-red-600">{errors.videoUrl.message}</p>
-                                        )}
-                                    </div>
+                                    <VideoUpload
+                                        onVideoUploaded={(path) => setValue("videoFile", path)}
+                                        onThumbnailUploaded={(path) => setValue("videoThumbnail", path)}
+                                        currentVideo={editingNews?.videoFile}
+                                        currentThumbnail={editingNews?.videoThumbnail}
+                                    />
                                 )}
 
                                 <div>

@@ -12,7 +12,7 @@ export const newsSchema = z.object({
         .min(50, "Nội dung phải có ít nhất 50 ký tự"),
     contentType: z.enum(["article", "video"]).default("article"),
     featuredImage: z.string().optional(),
-    videoUrl: z.string().url("URL video không hợp lệ").optional().or(z.literal("")),
+    videoFile: z.string().optional(),
     videoThumbnail: z.string().optional(),
     videoDuration: z.number().int().positive().optional(),
     categoryId: z.number().int().positive("Vui lòng chọn danh mục"),
@@ -25,15 +25,15 @@ export const newsSchema = z.object({
     metaKeywords: z.string().max(255).optional(),
 }).refine(
     (data) => {
-        // If contentType is video, videoUrl is required
+        // If contentType is video, videoFile is required
         if (data.contentType === "video") {
-            return !!data.videoUrl && data.videoUrl.trim() !== "";
+            return !!data.videoFile && data.videoFile.trim() !== "";
         }
         return true;
     },
     {
-        message: "URL video là bắt buộc khi loại nội dung là video",
-        path: ["videoUrl"],
+        message: "Video file là bắt buộc khi loại nội dung là video",
+        path: ["videoFile"],
     }
 );
 

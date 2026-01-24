@@ -17,6 +17,7 @@ import { useDebounce } from "@/hooks";
 import Pagination from "@/components/tables/Pagination";
 import { handleExportExcelUsers } from "@/lib/excel";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import { ClassicCard } from "@/components/ui/card/StatCards";
 
 export default function UsersPage() {
   // Pagination & Filters
@@ -45,6 +46,10 @@ export default function UsersPage() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteUserId, setDeleteUserId] = useState<number | null>(null);
   const [deleteUserName, setDeleteUserName] = useState("");
+  const [showEditProfileConfirm, setShowEditProfileConfirm] = useState(false);
+  const [editProfileUserId, setEditProfileUserId] = useState<number | null>(null);
+  const [editProfileUserName, setEditProfileUserName] = useState("");
+  const [editProfileNewStatus, setEditProfileNewStatus] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
 
   const { data: warehousesResponseWrapper } = useWarehouses();
@@ -230,6 +235,27 @@ export default function UsersPage() {
     }
   };
 
+  const handleToggleEditProfile = (userId: number, userName: string, currentStatus: boolean) => {
+    setEditProfileUserId(userId);
+    setEditProfileUserName(userName);
+    setEditProfileNewStatus(!currentStatus);
+    setShowEditProfileConfirm(true);
+  };
+
+  const confirmToggleEditProfile = async () => {
+    if (editProfileUserId === null) return;
+    try {
+      await toggleCanEditProfile.mutateAsync({
+        id: editProfileUserId,
+        canEditProfile: editProfileNewStatus,
+      });
+      setShowEditProfileConfirm(false);
+    } catch (error) {
+      console.error("Toggle edit profile error:", error);
+      setShowEditProfileConfirm(false);
+    }
+  };
+
   if (error) {
     return (
       <div className="rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/10">
@@ -276,110 +302,35 @@ export default function UsersPage() {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Tổng nhân viên */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Tổng Nhân Viên
-              </p>
-              <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
-                {stats.total}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Users className="h-7 w-7 text-blue-600 dark:text-blue-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Tất cả nhân viên
-            </p>
-          </div>
-        </div>
-
-        {/* Card 2: Đang hoạt động */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-green-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Đang Hoạt Động
-              </p>
-              <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">
-                {stats.active}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <UserCheck className="h-7 w-7 text-green-600 dark:text-green-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Hoạt động bình thường
-            </p>
-          </div>
-        </div>
-
-        {/* Card 3: Ngưng hoạt động */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-amber-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-amber-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Ngưng Hoạt Động
-              </p>
-              <p className="mt-3 text-3xl font-bold text-amber-600 dark:text-amber-400 transition-all duration-300 group-hover:scale-110">
-                {stats.inactive}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-amber-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-amber-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <UserX className="h-7 w-7 text-amber-600 dark:text-amber-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-amber-200 dark:border-amber-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Tạm dừng làm việc
-            </p>
-          </div>
-        </div>
-
-        {/* Card 4: Bị khóa */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-red-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-red-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Bị Khóa
-              </p>
-              <p className="mt-3 text-3xl font-bold text-red-600 dark:text-red-400 transition-all duration-300 group-hover:scale-110">
-                {stats.locked}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-red-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-red-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Lock className="h-7 w-7 text-red-600 dark:text-red-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-red-200 dark:border-red-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Tài khoản bị khóa
-            </p>
-          </div>
-        </div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <ClassicCard 
+          title="Tổng Nhân Viên" 
+          value={stats.total} 
+          icon={Users} 
+          color="blue"
+          description="Tất cả nhân viên"
+        />
+        <ClassicCard 
+          title="Đang Hoạt Động" 
+          value={stats.active} 
+          icon={UserCheck} 
+          color="green"
+          description="Hoạt động bình thường"
+        />
+        <ClassicCard 
+          title="Ngưng Hoạt Động" 
+          value={stats.inactive} 
+          icon={UserX} 
+          color="yellow"
+          description="Tạm dừng làm việc"
+        />
+        <ClassicCard 
+          title="Bị Khóa" 
+          value={stats.locked} 
+          icon={Lock} 
+          color="red"
+          description="Tài khoản bị khóa"
+        />
       </div>
 
       {/* Filters */}
@@ -633,13 +584,7 @@ export default function UsersPage() {
                     Nhân viên
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Mã NV
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    Điện thoại
+                    Email & Điện thoại
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                     Vai trò
@@ -650,6 +595,9 @@ export default function UsersPage() {
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                     Trạng thái
                   </th>
+                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                     Quyền sửa hồ sơ
+                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                     Đăng nhập cuối
                   </th>
@@ -660,7 +608,14 @@ export default function UsersPage() {
               </thead>
               <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-700 dark:bg-gray-800">
                 {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                  <tr 
+                    key={user.id} 
+                    className={`hover:bg-gray-50 dark:hover:bg-gray-700/50 ${
+                      user.canEditProfile 
+                        ? 'bg-blue-50 dark:bg-blue-900/20 border-l-4 border-blue-500' 
+                        : ''
+                    }`}
+                  >
                   <td className="px-6 py-4">
                     <div className="flex items-center">
                       <div className="flex-shrink-0">
@@ -679,6 +634,9 @@ export default function UsersPage() {
                         )}
                       </div>
                       <div className="ml-4">
+                        <td className="text-sm font-medium text-gray-900 dark:text-white">
+                          {user.employeeCode}
+                        </td>
                         <Link
                           href={`/users/${user.id}`}
                           className="text-sm font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
@@ -692,13 +650,8 @@ export default function UsersPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                    {user.employeeCode}
-                  </td>
                   <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
-                    {user.email}
-                  </td>
-                  <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                    {user.email} <br/>  
                     {user.phone || <span className="text-gray-400">—</span>}
                   </td>
                   <td className="px-6 py-4 text-sm">
@@ -731,8 +684,19 @@ export default function UsersPage() {
                     <Badge color={getStatusBadgeColor(user.status)}>
                       {getStatusLabel(user.status)}
                     </Badge>
-                  </td>
-                  <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                   </td>
+                   <td className="whitespace-nowrap px-6 py-4 text-sm">
+                     {user.canEditProfile ? (
+                       <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                         ✓ Có quyền
+                       </span>
+                     ) : (
+                       <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-800 dark:bg-gray-700 dark:text-gray-400">
+                         ✕ Không có
+                       </span>
+                     )}
+                   </td>
+                   <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
                     <div>
                       <p className="text-sm">{getLastLoginLabel(user.lastLogin)}</p>
                       {user.lastLogin && (
@@ -802,10 +766,7 @@ export default function UsersPage() {
                           <Can permission="update_user">
                             <DropdownItem
                               onItemClick={() => {
-                                toggleCanEditProfile.mutate({
-                                  id: user.id,
-                                  canEditProfile: !user.canEditProfile,
-                                });
+                                handleToggleEditProfile(user.id, user.fullName, user.canEditProfile);
                                 setOpenDropdown(null);
                               }}
                               className="dark:hover:bg-gray-700 dark:text-gray-300"
@@ -1063,6 +1024,23 @@ export default function UsersPage() {
         confirmText={lockAction}
         cancelText="Hủy"
         variant={lockStatus === "locked" ? "danger" : lockStatus === "active" ? "info" : "warning"}
+      />
+
+      {/* Toggle Edit Profile Confirmation */}
+      <ConfirmDialog
+        isOpen={showEditProfileConfirm}
+        onClose={() => setShowEditProfileConfirm(false)}
+        onConfirm={confirmToggleEditProfile}
+        title={editProfileNewStatus ? "Cho phép sửa hồ sơ" : "Tắt sửa hồ sơ"}
+        message={`Bạn có chắc chắn muốn ${editProfileNewStatus ? "cho phép" : "tắt"} chỉnh sửa hồ sơ cho nhân viên "${editProfileUserName}"? ${
+          editProfileNewStatus 
+            ? "Nhân viên sẽ có thể chỉnh sửa thông tin hồ sơ của mình."
+            : "Nhân viên sẽ không thể chỉnh sửa thông tin hồ sơ của mình."
+        }`}
+        confirmText={editProfileNewStatus ? "Cho phép" : "Tắt"}
+        cancelText="Hủy"
+        variant={editProfileNewStatus ? "info" : "warning"}
+        isLoading={toggleCanEditProfile.isPending}
       />
 
       {/* Delete User Confirmation */}

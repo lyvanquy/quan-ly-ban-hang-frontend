@@ -5,10 +5,9 @@ import Link from "next/link";
 import { useRoles } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Button from "@/components/ui/button/Button";
-import { Plus, Edit, Trash2, Lock, Search, Users, Eye, MoreVertical } from "lucide-react";
+import { Plus, Edit, Trash2, Lock, Search, Users, Eye, MoreVertical, Shield } from "lucide-react";
 import { useDeleteRole } from "@/hooks/api/useRoles";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
-import toast from "react-hot-toast";
 import { useDebounce } from "@/hooks";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
@@ -16,6 +15,8 @@ import { format } from "date-fns";
 import { ApiResponse, Role, StatusCommon } from "@/types";
 import Pagination from "@/components/tables/Pagination";
 import { useRouter } from "next/navigation";
+import { ClassicCard } from "@/components/ui/card/StatCards";
+import { permissionMapping } from "@/utils/permission-mapping";
 
 export default function RolesPage() {
   const router = useRouter();
@@ -109,7 +110,7 @@ export default function RolesPage() {
         <Can permission="manage_settings">
           <Button 
             variant="primary" 
-            size="smm" 
+            size="ssmm" 
             onClick={() => router.push('/settings/roles/create')}
           >
             <Plus className="mr-2 h-5 w-5" />
@@ -120,109 +121,34 @@ export default function RolesPage() {
 
       {/* Statistics Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: Tổng số vai trò */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Tổng Vai Trò
-              </p>
-              <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
-                {totalRoles}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Lock className="h-7 w-7 text-blue-600 dark:text-blue-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Vai trò trong hệ thống
-            </p>
-          </div>
-        </div>
-
-        {/* Card 2: Đang sử dụng (Active) */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-green-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Đang Sử Dụng
-              </p>
-              <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">
-                {activeRoles}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Users className="h-7 w-7 text-green-600 dark:text-green-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Sẵn sàng sử dụng
-            </p>
-          </div>
-        </div>
-
-        {/* Card 3: Không sử dụng (Inactive) */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-slate-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-slate-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-slate-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Không Sử Dụng
-              </p>
-              <p className="mt-3 text-3xl font-bold text-slate-600 dark:text-slate-400 transition-all duration-300 group-hover:scale-110">
-                {inactiveRoles}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-slate-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-slate-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Edit className="h-7 w-7 text-slate-600 dark:text-slate-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Ngừng sử dụng
-            </p>
-          </div>
-        </div>
-
-        {/* Card 4: Tổng người dùng */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-purple-950">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
-          <div className="flex items-center justify-between relative z-10">
-            <div className="flex-1">
-              <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Tổng Người Dùng
-              </p>
-              <p className="mt-3 text-3xl font-bold text-purple-600 dark:text-purple-400 transition-all duration-300 group-hover:scale-110">
-                {totalUsers}
-              </p>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-0 bg-purple-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-              <div className="relative border-2 border-purple-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                <Users className="h-7 w-7 text-purple-600 dark:text-purple-400" strokeWidth={2} />
-              </div>
-            </div>
-          </div>
-          <div className="mt-4 pt-4 border-t border-purple-200 dark:border-purple-900">
-            <p className="text-xs text-gray-500 dark:text-gray-500">
-              Đã gán vai trò
-            </p>
-          </div>
-        </div>
+        <ClassicCard 
+          title="Tổng Vai Trò"
+          value={totalRoles}
+          icon={Lock}
+          color="blue"
+          description="Vai trò trong hệ thống"
+        />
+        <ClassicCard 
+          title="Đang Sử Dụng"
+          value={activeRoles}
+          icon={Users}
+          color="green"
+          description="Sẵn sàng sử dụng"
+        />
+        <ClassicCard 
+          title="Không Sử Dụng"
+          value={inactiveRoles}
+          icon={Edit}
+          color="yellow"
+          description="Ngừng sử dụng"
+        />
+        <ClassicCard 
+          title="Tổng Người Dùng"
+          value={totalUsers}
+          icon={Shield}
+          color="purple"
+          description="Đã gán vai trò"
+        />
       </div>
 
       {/* Filters */}
@@ -394,7 +320,7 @@ export default function RolesPage() {
                           className="rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-gray-700"
                           title="Xem quyền hạn"
                         >
-                          <Eye className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                          <Eye className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                         </Link>
 
                         {/* Dropdown Menu */}
@@ -404,7 +330,7 @@ export default function RolesPage() {
                             onClick={() => setOpenDropdown(openDropdown === role.id ? null : role.id)}
                             title="Thêm hành động"
                           >
-                            <MoreVertical className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                            <MoreVertical className="h-4 w-4 text-gray-600 dark:text-gray-400" />
                           </button>
 
                           <Dropdown
@@ -421,7 +347,7 @@ export default function RolesPage() {
                                   onItemClick={() => setOpenDropdown(null)}
                                   className="dark:hover:bg-gray-700 dark:text-gray-300"
                                 >
-                                  <Edit className="h-4 w-4 mr-2" />
+                                  <Edit className="h-3.5 w-3.5 mr-2" />
                                   Chỉnh Sửa
                                 </DropdownItem>
                               </Can>
@@ -437,7 +363,7 @@ export default function RolesPage() {
                                   }}
                                   className="text-red-600 dark:text-red-400 dark:hover:bg-red-900/20"
                                 >
-                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  <Trash2 className="h-3.5 w-3.5 mr-2" />
                                   Xóa
                                 </DropdownItem>
                               </Can>

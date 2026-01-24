@@ -10,8 +10,10 @@ import {
   useApiPermissions
 } from "@/hooks";
 import Button from "@/components/ui/button/Button";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, Lock, CheckSquare, TrendingUp } from "lucide-react";
 import { ApiResponse, Permission, Role } from "@/types";
+import { permissionMapping } from "@/utils/permission-mapping";
+import { ClassicCard, ProgressCard, ComparisonCard } from "@/components/ui/card/StatCards";
 
 export default function RolePermissionsPage() {
   const params = useParams();
@@ -135,7 +137,7 @@ export default function RolePermissionsPage() {
             Quản Lý Quyền Hạn
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            {role.roleName} ({role.roleKey})
+            Quản lý quyền hạn cho vai trò: {role.roleName} ({role.roleKey})
           </p>
         </div>
         <Link
@@ -149,27 +151,27 @@ export default function RolePermissionsPage() {
 
       {/* Summary */}
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-          <p className="text-xs text-gray-600 dark:text-gray-400">Tổng Quyền Hạn</p>
-          <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-            {allPermissions.length}
-          </p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-          <p className="text-xs text-gray-600 dark:text-gray-400">Quyền Được Gán</p>
-          <p className="mt-2 text-2xl font-bold text-blue-600">
-            {selectedPermissions.size}
-          </p>
-        </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-          <p className="text-xs text-gray-600 dark:text-gray-400">Tỉ Lệ Phủ Sóng</p>
-          <p className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
-            {allPermissions.length > 0
-              ? Math.round((selectedPermissions.size / allPermissions.length) * 100)
-              : 0}
-            %
-          </p>
-        </div>
+        <ClassicCard 
+          title="Tổng Quyền Hạn"
+          value={allPermissions.length}
+          icon={Lock}
+          color="blue"
+          description="Quyền hạn trong hệ thống"
+        />
+        <ProgressCard 
+          title="Quyền Được Gán"
+          value={selectedPermissions.size}
+          subValue={`/ ${allPermissions.length}`}
+          color="indigo"
+          trend={allPermissions.length > 0 ? Math.round((selectedPermissions.size / allPermissions.length) * 100) : 0}
+          description="Đã gán cho vai trò"
+        />
+        <ComparisonCard 
+          title="Tỉ Lệ Phủ Sóng"
+          value={`${allPermissions.length > 0 ? Math.round((selectedPermissions.size / allPermissions.length) * 100) : 0}%`}
+          subValue={`${selectedPermissions.size} / ${allPermissions.length}`}
+          icon={TrendingUp}
+        />
       </div>
 
       {/* Permissions List */}
@@ -185,7 +187,7 @@ export default function RolePermissionsPage() {
               className="flex w-full items-center justify-between px-6 py-4 hover:bg-gray-50 dark:hover:bg-gray-800"
             >
               <span className="font-semibold text-gray-900 dark:text-white">
-                {module}
+                {permissionMapping[module]}
               </span>
               <span
                 className={`transition-transform ${

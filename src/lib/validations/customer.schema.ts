@@ -58,6 +58,22 @@ export const createCustomerSchema = z.object({
     .max(50, "Mã số thuế không được quá 50 ký tự")
     .optional(),
 
+  cccd: z
+    .string()
+    .max(20, "CCCD không được quá 20 ký tự")
+    .optional()
+    .or(z.literal("")),
+
+  issuedAt: z
+    .string()
+    .optional(),
+
+  issuedBy: z
+    .string()
+    .max(100, "Nơi cấp không được quá 100 ký tự")
+    .optional()
+    .or(z.literal("")),
+
   creditLimit: z
     .number()
     .nonnegative("Hạn mức công nợ phải >= 0")
@@ -139,6 +155,22 @@ export const updateCustomerSchema = z.object({
     .string()
     .max(50, "Mã số thuế không được quá 50 ký tự")
     .optional(),
+
+  cccd: z
+    .string()
+    .max(20, "CCCD không được quá 20 ký tự")
+    .optional()
+    .or(z.literal("")),
+
+  issuedAt: z
+    .string()
+    .optional(),
+
+  issuedBy: z
+    .string()
+    .max(100, "Nơi cấp không được quá 100 ký tự")
+    .optional()
+    .or(z.literal("")),
 
   creditLimit: z
     .number()

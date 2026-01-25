@@ -17,6 +17,7 @@ import {
 import { Customer, CustomerType } from "@/types";
 import Button from "@/components/ui/button/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import { FormDatePicker } from "@/components/form/FormDatePicker";
 import { Save, X } from "lucide-react";
 import {
   CUSTOMER_TYPES,
@@ -48,6 +49,7 @@ export default function CustomerForm({
   // Form
   const {
     register,
+    control,
     handleSubmit,
     watch,
     setValue,
@@ -68,6 +70,11 @@ export default function CustomerForm({
           province: customer.province || "",
           district: customer.district || "",
           taxCode: customer.taxCode || "",
+          cccd: customer.cccd || "",
+          issuedAt: customer.issuedAt
+            ? new Date(customer.issuedAt).toISOString().split("T")[0]
+            : "",
+          issuedBy: customer.issuedBy || "",
           creditLimit: customer.creditLimit,
           notes: customer.notes || "",
           status: customer.status,
@@ -336,6 +343,64 @@ export default function CustomerForm({
             />
             {errors.district && (
               <p className="mt-1 text-sm text-red-600">{errors.district.message}</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Identity Information */}
+      <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+          Thông tin chứng thực
+        </h2>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          {/* CCCD */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              CCCD/CMND
+            </label>
+            <input
+              type="text"
+              {...register("cccd")}
+              placeholder="VD: 123456789012"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+            {errors.cccd && (
+              <p className="mt-1 text-sm text-red-600">{errors.cccd.message}</p>
+            )}
+          </div>
+
+          {/* Issued At */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Ngày cấp
+            </label>
+            <FormDatePicker
+              name="issuedAt"
+              control={control}
+              label={undefined}
+              placeholder="Chọn ngày cấp"
+              className="w-full"
+            />
+            {errors.issuedAt && (
+              <p className="mt-1 text-sm text-red-600">{errors.issuedAt.message}</p>
+            )}
+          </div>
+
+          {/* Issued By */}
+          <div className="sm:col-span-2">
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Nơi cấp
+            </label>
+            <input
+              type="text"
+              {...register("issuedBy")}
+              placeholder="VD: Công an TP. HCM"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+            {errors.issuedBy && (
+              <p className="mt-1 text-sm text-red-600">{errors.issuedBy.message}</p>
             )}
           </div>
         </div>

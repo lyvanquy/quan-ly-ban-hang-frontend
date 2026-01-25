@@ -28,6 +28,9 @@ export interface Customer extends BaseEntity {
   province?: string;
   district?: string;
   taxCode?: string;
+  cccd?: string;
+  issuedAt?: string;
+  issuedBy?: string;
   creditLimit: number;
   currentDebt: number;
   debtUpdatedAt?: string;
@@ -52,6 +55,9 @@ export interface CreateCustomerDto {
   province?: string;
   district?: string;
   taxCode?: string;
+  cccd?: string;
+  issuedAt?: string;
+  issuedBy?: string;
   creditLimit?: number;
   notes?: string;
   status?: CustomerStatus;
@@ -97,13 +103,16 @@ export interface CustomerDebtInfo {
   customerCode: string;
   currentDebt: number;
   creditLimit: number;
-  debtPercentage: number;
   availableCredit: number;
-  totalOrders: number;
+  debtPercentage: number;
+  isOverLimit: boolean;
+  isNearLimit: boolean;
+  debtUpdatedAt?: string;
+  unpaidOrders: any[];
+  totalUnpaidOrders: number;
   totalRevenue: number;
+  totalOrders: number;
   totalPaid: number;
-  lastOrderDate?: string;
-  debtStatus: "safe" | "warning" | "danger" | "over_limit";
 }
 
 // Customer Order History

@@ -65,6 +65,9 @@ export * from "./usePaymentVouchers";
 // Debt Reconciliation
 export * from "./useDebtReconciliation";
 
+// Cash Fund
+export * from "./useCashFund";
+
 // Promotions
 export * from "./usePromotions";
 

@@ -356,7 +356,7 @@ export default function CustomerDetailPage() {
                   Tổng doanh số
                 </p>
                 <p className="mt-2 text-3xl font-bold text-purple-600 dark:text-purple-400">
-                  {formatCurrency(debtInfo.totalRevenue)}
+                  {formatCurrency(debtInfo?.totalRevenue || 0)}
                 </p>
               </div>
               <TrendingUp className="h-8 w-8 text-purple-600 dark:text-purple-400" />
@@ -365,13 +365,13 @@ export default function CustomerDetailPage() {
               <div className="rounded bg-purple-200/30 p-2 dark:bg-purple-900/30">
                 <p className="text-xs text-gray-600 dark:text-gray-400">Số đơn</p>
                 <p className="mt-1 font-semibold text-purple-700 dark:text-purple-300">
-                  {debtInfo.totalOrders}
+                  {debtInfo?.totalOrders || 0}
                 </p>
               </div>
               <div className="rounded bg-purple-200/30 p-2 dark:bg-purple-900/30">
                 <p className="text-xs text-gray-600 dark:text-gray-400">Đã trả</p>
                 <p className="mt-1 font-semibold text-green-600 dark:text-green-400">
-                  {formatCurrency(debtInfo.totalPaid)}
+                  {formatCurrency(debtInfo?.totalPaid || 0)}
                 </p>
               </div>
             </div>
@@ -488,6 +488,44 @@ export default function CustomerDetailPage() {
               )}
             </div>
           </div>
+
+          {/* Identity Information */}
+          {(customer.cccd || customer.issuedAt || customer.issuedBy) && (
+            <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+              <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+                Thông tin chứng thực
+              </h2>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                {customer.cccd && (
+                  <div>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">CCCD/CMND</p>
+                    <p className="mt-1 text-gray-900 dark:text-white font-semibold">
+                      {customer.cccd}
+                    </p>
+                  </div>
+                )}
+
+                {customer.issuedAt && (
+                  <div>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Ngày cấp</p>
+                    <p className="mt-1 text-gray-900 dark:text-white font-semibold">
+                      {format(new Date(customer.issuedAt), "dd/MM/yyyy")}
+                    </p>
+                  </div>
+                )}
+
+                {customer.issuedBy && (
+                  <div className="sm:col-span-2">
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Nơi cấp</p>
+                    <p className="mt-1 text-gray-900 dark:text-white">
+                      {customer.issuedBy}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Activity Tabs */}
           <div className="rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">

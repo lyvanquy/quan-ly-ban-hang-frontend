@@ -10,32 +10,19 @@ export const newsSchema = z.object({
     excerpt: z.string().max(500, "Tóm tắt không được quá 500 ký tự").optional(),
     content: z.string()
         .min(50, "Nội dung phải có ít nhất 50 ký tự"),
-    contentType: z.enum(["article", "video"]).default("article"),
+    contentType: z.enum(["article", "video"]).optional().default("article"),
     featuredImage: z.string().optional(),
     videoFile: z.string().optional(),
     videoThumbnail: z.string().optional(),
     videoDuration: z.number().int().positive().optional(),
     categoryId: z.number().int().positive("Vui lòng chọn danh mục"),
-    status: z.enum(["draft", "published", "archived"]).default("draft"),
+    status: z.enum(["draft", "published", "archived"]).optional().default("draft"),
     publishedAt: z.string().datetime().optional(),
-    isFeatured: z.boolean().default(false),
-    tagIds: z.array(z.number().int()).optional(),
+    isFeatured: z.boolean().optional().default(false),
     metaTitle: z.string().max(255).optional(),
     metaDescription: z.string().max(500).optional(),
     metaKeywords: z.string().max(255).optional(),
-}).refine(
-    (data) => {
-        // If contentType is video, videoFile is required
-        if (data.contentType === "video") {
-            return !!data.videoFile && data.videoFile.trim() !== "";
-        }
-        return true;
-    },
-    {
-        message: "Video file là bắt buộc khi loại nội dung là video",
-        path: ["videoFile"],
-    }
-);
+});
 
 export const filterNewsSchema = z.object({
     categoryId: z.number().int().positive().optional(),

@@ -11,7 +11,6 @@ import {
     usePublishNews,
     useArchiveNews,
     useNewsCategories,
-    useNewsTags,
     type News,
 } from "@/hooks/api";
 import { newsSchema, type NewsFormData } from "@/lib/validations";
@@ -28,7 +27,6 @@ export default function NewsManagementPage() {
     const [limit, setLimit] = useState(20);
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState<"draft" | "published" | "archived" | "all">("all");
-    const [contentTypeFilter, setContentTypeFilter] = useState<"article" | "video" | "all">("all");
 
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -40,14 +38,11 @@ export default function NewsManagementPage() {
         limit,
         ...(searchTerm && { search: searchTerm }),
         ...(statusFilter !== "all" && { status: statusFilter }),
-        ...(contentTypeFilter !== "all" && { contentType: contentTypeFilter }),
     });
 
     const { data: categoriesResponse } = useNewsCategories({ page: 1, limit: 100 });
-    const { data: tagsResponse } = useNewsTags({ page: 1, limit: 100 });
 
     const categories = categoriesResponse?.data || [];
-    const tags = tagsResponse?.data || [];
     const newsList = response?.data || [];
     const paginationMeta = response?.meta;
 
@@ -56,6 +51,8 @@ export default function NewsManagementPage() {
     const deleteNews = useDeleteNews();
     const publishNews = usePublishNews();
     const archiveNews = useArchiveNews();
+
+    const [activeTab, setActiveTab] = React.useState<'basic' | 'media'>('basic');
 
     const {
         register,
@@ -75,12 +72,10 @@ export default function NewsManagementPage() {
             categoryId: 0,
             status: "draft",
             isFeatured: false,
-            tagIds: [],
         },
     });
 
     const title = watch("title");
-    const contentType = watch("contentType");
 
     React.useEffect(() => {
         if (title) {
@@ -99,7 +94,6 @@ export default function NewsManagementPage() {
             categoryId: categories[0]?.id || 0,
             status: "draft",
             isFeatured: false,
-            tagIds: [],
         });
         setIsModalOpen(true);
     };
@@ -113,11 +107,12 @@ export default function NewsManagementPage() {
             content: news.content,
             contentType: news.contentType,
             featuredImage: news.featuredImage,
-            videoUrl: news.videoUrl || "",
+            videoFile: news.videoFile || "",
+            videoThumbnail: news.videoThumbnail || "",
+            videoDuration: news.videoDuration,
             categoryId: news.categoryId,
             status: news.status,
             isFeatured: news.isFeatured,
-            tagIds: news.newsTagRelations?.map((r) => r.tag.id) || [],
         });
         setIsModalOpen(true);
     };
@@ -187,7 +182,7 @@ export default function NewsManagementPage() {
 
             {/* Filters */}
             <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-3">
                     <div>
                         <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                             Tìm kiếm
@@ -199,21 +194,6 @@ export default function NewsManagementPage() {
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                         />
-                    </div>
-
-                    <div>
-                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Loại nội dung
-                        </label>
-                        <select
-                            value={contentTypeFilter}
-                            onChange={(e) => setContentTypeFilter(e.target.value as any)}
-                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-                        >
-                            <option value="all">Tất cả</option>
-                            <option value="article">Bài viết</option>
-                            <option value="video">Video</option>
-                        </select>
                     </div>
 
                     <div>
@@ -271,9 +251,6 @@ export default function NewsManagementPage() {
                                         Tiêu đề
                                     </th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                                        Loại
-                                    </th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                                         Danh mục
                                     </th>
                                     <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
@@ -299,11 +276,6 @@ export default function NewsManagementPage() {
                                                     <div className="text-sm text-gray-500">{news.slug}</div>
                                                 </div>
                                             </div>
-                                        </td>
-                                        <td className="whitespace-nowrap px-6 py-4 text-sm">
-                                            <Badge color={news.contentType === "video" ? "purple" : "blue"}>
-                                                {news.contentType === "video" ? "Video" : "Bài viết"}
-                                            </Badge>
                                         </td>
                                         <td className="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
                                             {news.category.categoryName}
@@ -387,127 +359,192 @@ export default function NewsManagementPage() {
                 <div className="fixed inset-0 z-50 overflow-y-auto">
                     <div className="flex min-h-screen items-center justify-center px-4">
                         <div className="fixed inset-0 bg-black opacity-30" onClick={closeModal}></div>
-                        <div className="relative z-50 w-full max-w-2xl rounded-lg bg-white p-6 shadow-xl dark:bg-gray-800">
+                        <div className="relative z-50 w-full max-w-3xl rounded-lg bg-white p-6 shadow-xl dark:bg-gray-800">
                             <h2 className="mb-4 text-xl font-bold text-gray-900 dark:text-white">
                                 {editingNews ? "Sửa tin tức" : "Thêm tin tức mới"}
                             </h2>
-                            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                                <div>
-                                    <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Tiêu đề *
-                                    </label>
-                                    <input
-                                        {...register("title")}
-                                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                    />
-                                    {errors.title && (
-                                        <p className="mt-1 text-xs text-red-600">{errors.title.message}</p>
+
+                            <form onSubmit={handleSubmit(onSubmit)}>
+                                {/* Tabs */}
+                                <div className="mb-6 border-b border-gray-200 dark:border-gray-700">
+                                    <nav className="-mb-px flex space-x-8">
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveTab('basic')}
+                                            className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors ${activeTab === 'basic'
+                                                ? 'border-brand-500 text-brand-600 dark:text-brand-400'
+                                                : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+                                                }`}
+                                        >
+                                            📝 Thông tin cơ bản
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setActiveTab('media')}
+                                            className={`whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition-colors ${activeTab === 'media'
+                                                ? 'border-brand-500 text-brand-600 dark:text-brand-400'
+                                                : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+                                                }`}
+                                        >
+                                            🎨 Media & Hình ảnh
+                                        </button>
+                                    </nav>
+                                </div>
+
+                                {/* Tab Content */}
+                                <div className="space-y-4">
+                                    {/* Basic Info Tab */}
+                                    {activeTab === 'basic' && (
+                                        <div className="space-y-4">
+                                            <div>
+                                                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    Tiêu đề *
+                                                </label>
+                                                <input
+                                                    {...register("title")}
+                                                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                />
+                                                {errors.title && (
+                                                    <p className="mt-1 text-xs text-red-600">{errors.title.message}</p>
+                                                )}
+                                            </div>
+
+                                            <div>
+                                                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    Slug
+                                                </label>
+                                                <input
+                                                    {...register("slug")}
+                                                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    Danh mục *
+                                                </label>
+                                                <select
+                                                    {...register("categoryId", { valueAsNumber: true })}
+                                                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                >
+                                                    {categories.map((cat) => (
+                                                        <option key={cat.id} value={cat.id}>
+                                                            {cat.categoryName}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    Tóm tắt
+                                                </label>
+                                                <textarea
+                                                    {...register("excerpt")}
+                                                    rows={3}
+                                                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                    placeholder="Mô tả ngắn gọn về bài viết..."
+                                                />
+                                            </div>
+
+                                            <div>
+                                                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    Nội dung *
+                                                </label>
+                                                <textarea
+                                                    {...register("content")}
+                                                    rows={8}
+                                                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                    placeholder="Nội dung chi tiết..."
+                                                />
+                                                {errors.content && (
+                                                    <p className="mt-1 text-xs text-red-600">{errors.content.message}</p>
+                                                )}
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div>
+                                                    <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                        Trạng thái
+                                                    </label>
+                                                    <select
+                                                        {...register("status")}
+                                                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                    >
+                                                        <option value="draft">Nháp</option>
+                                                        <option value="published">Xuất bản</option>
+                                                        <option value="archived">Lưu trữ</option>
+                                                    </select>
+                                                </div>
+
+                                                <div className="flex items-center pt-6">
+                                                    <input
+                                                        type="checkbox"
+                                                        {...register("isFeatured")}
+                                                        className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                                                    />
+                                                    <label className="ml-2 text-sm text-gray-700 dark:text-gray-300">
+                                                        Tin nổi bật
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Media Tab */}
+                                    {activeTab === 'media' && (
+                                        <div className="space-y-4">
+                                            {/* Featured Image Upload */}
+                                            <div>
+                                                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    🖼️ Ảnh đại diện
+                                                </label>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={(e) => {
+                                                        const file = e.target.files?.[0];
+                                                        if (file) {
+                                                            const reader = new FileReader();
+                                                            reader.onloadend = () => {
+                                                                setValue("featuredImage", reader.result as string);
+                                                            };
+                                                            reader.readAsDataURL(file);
+                                                        }
+                                                    }}
+                                                    className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                                                />
+                                                {watch("featuredImage") && (
+                                                    <div className="mt-2">
+                                                        <img
+                                                            src={watch("featuredImage")}
+                                                            alt="Preview"
+                                                            className="h-40 w-auto rounded-lg object-cover"
+                                                        />
+                                                    </div>
+                                                )}
+                                                <p className="mt-1 text-xs text-gray-500">
+                                                    Ảnh này sẽ hiển thị trong danh sách tin tức và đầu bài viết
+                                                </p>
+                                            </div>
+
+                                            {/* Video Upload */}
+                                            <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                                                <h3 className="mb-3 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    🎥 Video (Tùy chọn)
+                                                </h3>
+                                                <VideoUpload
+                                                    onVideoUploaded={(path) => setValue("videoFile", path)}
+                                                    onThumbnailUploaded={(path) => setValue("videoThumbnail", path)}
+                                                    currentVideo={editingNews?.videoFile}
+                                                    currentThumbnail={editingNews?.videoThumbnail}
+                                                />
+                                            </div>
+                                        </div>
                                     )}
                                 </div>
 
-                                <div>
-                                    <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Slug
-                                    </label>
-                                    <input
-                                        {...register("slug")}
-                                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                    />
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Loại nội dung *
-                                        </label>
-                                        <select
-                                            {...register("contentType")}
-                                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                        >
-                                            <option value="article">Bài viết</option>
-                                            <option value="video">Video</option>
-                                        </select>
-                                    </div>
-
-                                    <div>
-                                        <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Danh mục *
-                                        </label>
-                                        <select
-                                            {...register("categoryId", { valueAsNumber: true })}
-                                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                        >
-                                            {categories.map((cat) => (
-                                                <option key={cat.id} value={cat.id}>
-                                                    {cat.categoryName}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-
-                                {contentType === "video" && (
-                                    <VideoUpload
-                                        onVideoUploaded={(path) => setValue("videoFile", path)}
-                                        onThumbnailUploaded={(path) => setValue("videoThumbnail", path)}
-                                        currentVideo={editingNews?.videoFile}
-                                        currentThumbnail={editingNews?.videoThumbnail}
-                                    />
-                                )}
-
-                                <div>
-                                    <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Tóm tắt
-                                    </label>
-                                    <textarea
-                                        {...register("excerpt")}
-                                        rows={3}
-                                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                        Nội dung *
-                                    </label>
-                                    <textarea
-                                        {...register("content")}
-                                        rows={6}
-                                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                    />
-                                    {errors.content && (
-                                        <p className="mt-1 text-xs text-red-600">{errors.content.message}</p>
-                                    )}
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                            Trạng thái
-                                        </label>
-                                        <select
-                                            {...register("status")}
-                                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-                                        >
-                                            <option value="draft">Nháp</option>
-                                            <option value="published">Xuất bản</option>
-                                            <option value="archived">Lưu trữ</option>
-                                        </select>
-                                    </div>
-
-                                    <div className="flex items-center pt-6">
-                                        <input
-                                            type="checkbox"
-                                            {...register("isFeatured")}
-                                            className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
-                                        />
-                                        <label className="ml-2 text-sm text-gray-700 dark:text-gray-300">
-                                            Tin nổi bật
-                                        </label>
-                                    </div>
-                                </div>
-
-                                <div className="flex justify-end gap-2 pt-4">
+                                <div className="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4 dark:border-gray-700">
                                     <Button type="button" variant="outline" onClick={closeModal}>
                                         Hủy
                                     </Button>

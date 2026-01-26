@@ -24,7 +24,7 @@ export default function NewsCategoryManagement() {
     const [deletingCategory, setDeletingCategory] = useState<NewsCategory | null>(null);
 
     const { data: response, isLoading } = useNewsCategories({ page: 1, limit: 100 });
-    const categories = response?.data || [];
+    const categories = (response?.data || []) as NewsCategory[];
 
     const createCategory = useCreateNewsCategory();
     const updateCategory = useUpdateNewsCategory();

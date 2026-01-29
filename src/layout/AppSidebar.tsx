@@ -137,7 +137,6 @@ const othersItems: NavItem[] = [
     subItems: [
       { name: "Danh sách tin", path: "/news", pro: false },
       { name: "Danh mục", path: "/news-categories", pro: false },
-      { name: "Tags", path: "/news-tags", pro: false },
     ],
   },
   {

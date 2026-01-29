@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import type { ApiResponse, PaginationParams } from "@/types";
 import { toast } from "react-hot-toast";
-import { NewsFormData, FilterNewsData, NewsCategoryFormData, NewsTagFormData } from "@/lib/validations";
+import { NewsFormData, FilterNewsData, NewsCategoryFormData } from "@/lib/validations";
 
 // Types
 export interface News {
@@ -60,14 +60,7 @@ export interface NewsCategory {
     };
 }
 
-export interface NewsTag {
-    id: number;
-    tagName: string;
-    slug: string;
-    _count?: {
-        newsTagRelations: number;
-    };
-}
+
 
 // Query Keys
 export const newsKeys = {
@@ -84,11 +77,7 @@ export const newsCategoryKeys = {
     list: (params?: PaginationParams) => [...newsCategoryKeys.lists(), params] as const,
 };
 
-export const newsTagKeys = {
-    all: ["news-tags"] as const,
-    lists: () => [...newsTagKeys.all, "list"] as const,
-    list: (params?: PaginationParams) => [...newsTagKeys.lists(), params] as const,
-};
+
 
 // ============================================================
 // NEWS HOOKS
@@ -278,54 +267,4 @@ export function useDeleteNewsCategory() {
     });
 }
 
-// ============================================================
-// NEWS TAG HOOKS
-// ============================================================
 
-export function useNewsTags(params?: PaginationParams) {
-    return useQuery({
-        queryKey: newsTagKeys.list(params),
-        queryFn: async () => {
-            const response = await api.get<ApiResponse<NewsTag[]>>("/news-tags", {
-                params,
-            });
-            return response;
-        },
-    });
-}
-
-export function useCreateNewsTag() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (data: NewsTagFormData) => {
-            const response = await api.post<ApiResponse<NewsTag>>("/news-tags/admin", data);
-            return response.data;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: newsTagKeys.lists() });
-            toast.success("Tạo tag thành công!");
-        },
-        onError: (error: any) => {
-            toast.error(error?.error?.message || "Tạo tag thất bại!");
-        },
-    });
-}
-
-export function useDeleteNewsTag() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async (id: number) => {
-            const response = await api.delete<ApiResponse<void>>(`/news-tags/admin/${id}`);
-            return response;
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: newsTagKeys.lists() });
-            toast.success("Xóa tag thành công!");
-        },
-        onError: (error: any) => {
-            toast.error(error?.error?.message || "Xóa tag thất bại!");
-        },
-    });
-}

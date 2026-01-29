@@ -113,12 +113,34 @@ export default function UserInfoCard({ user, canEdit }: UserInfoCardProps) {
                 {user.address || "Chưa cập nhật"}
               </p>
             </div>
+
+            {user.role && (
+              <div>
+                <p className="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+                  Vai Trò
+                </p>
+                <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                  {user.role.roleName}
+                </p>
+              </div>
+            )}
+
+            {user.warehouse && (
+              <div>
+                <p className="mb-2 text-xs leading-normal text-gray-500 dark:text-gray-400">
+                  Kho Được Phân Công
+                </p>
+                <p className="text-sm font-medium text-gray-800 dark:text-white/90">
+                  {user.warehouse.warehouseName}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
         <div className="w-full lg:w-auto">
           <h4 className="mb-4 text-base font-semibold text-gray-800 dark:text-white/90">
-            Trạng Thái
+            Thông Tin Hệ Thống
           </h4>
 
           <div className="space-y-3">
@@ -134,6 +156,27 @@ export default function UserInfoCard({ user, canEdit }: UserInfoCardProps) {
                 {user.canEditProfile ? "Có Quyền Chỉnh Sửa" : "Không Có Quyền Chỉnh Sửa"}
               </p>
             </div>
+            {user.lastLogin && (
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Đăng nhập cuối: {format(new Date(user.lastLogin), "dd/MM/yyyy HH:mm")}
+                </p>
+              </div>
+            )}
+            {user.createdAt && (
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Tạo: {format(new Date(user.createdAt), "dd/MM/yyyy HH:mm")}
+                </p>
+              </div>
+            )}
+            {user.updatedAt && (
+              <div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Cập nhật: {format(new Date(user.updatedAt), "dd/MM/yyyy HH:mm")}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>

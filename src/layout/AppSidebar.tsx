@@ -379,6 +379,7 @@ const AppSidebar: React.FC = () => {
                   alt="Logo"
                   width={80}
                   height={48}
+                  // style={{ width: "auto", height: "auto" }}
                 />
                 <Image
                   className="hidden dark:block"
@@ -386,6 +387,7 @@ const AppSidebar: React.FC = () => {
                   alt="Logo"
                   width={80}
                   height={48}
+                  // style={{ width: "auto", height: "auto" }}
                 />
                 <div className="flex flex-col">
                   <h1 className="text-xl font-bold text-gray-900 dark:text-white leading-tight">

@@ -634,9 +634,9 @@ export default function UsersPage() {
                         )}
                       </div>
                       <div className="ml-4">
-                        <td className="text-sm font-medium text-gray-900 dark:text-white">
+                        <div className="text-sm font-medium text-gray-900 dark:text-white">
                           {user.employeeCode}
-                        </td>
+                        </div>
                         <Link
                           href={`/users/${user.id}`}
                           className="text-sm font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"

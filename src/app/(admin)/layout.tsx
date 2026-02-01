@@ -43,7 +43,7 @@ export default function AdminLayout({
         className={`flex-1 transition-all duration-300 ease-in-out min-w-0 ${mainContentMargin}`}
       >
         <AppHeader />
-        <div className="p-4 mx-auto max-w-7xl md:p-6 overflow-x-hidden">
+        <div className="p-4 mx-auto max-w-full md:p-6">
           {children}
           <Footer />
         </div>

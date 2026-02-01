@@ -35,6 +35,8 @@ export interface Customer extends BaseEntity {
   currentDebt: number;
   debtUpdatedAt?: string;
   status: CustomerStatus;
+  rewardPoints?: number;
+  rewardCode?: string;
   notes?: string;
   createdBy?: number;
   creator?: AuthUser;

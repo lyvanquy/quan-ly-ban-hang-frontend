@@ -10,6 +10,7 @@ import DailyStatsCard from "@/components/attendance/DailyStatsCard";
 import AttendanceApprovalsTab from "@/components/attendance/AttendanceApprovalsTab";
 import AttendanceToolbar from "@/components/attendance/AttendanceToolbar";
 import GenerateQRDialog from "@/components/attendance/GenerateQRDialog";
+import RequestLeaveDialog from "@/components/attendance/RequestLeaveDialog";
 import AttendanceStatusBadge, {
   TimeDisplay,
   WorkHoursDisplay,
@@ -39,6 +40,7 @@ export default function AttendancePage() {
   const [selectedUserId, setSelectedUserId] = useState<number | "me">("me");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showQRDialog, setShowQRDialog] = useState(false);
+  const [showRequestLeave, setShowRequestLeave] = useState(false);
 
   // Fetch data
   const isMyView = selectedUserId === "me";
@@ -387,6 +389,11 @@ export default function AttendancePage() {
       <GenerateQRDialog
         isOpen={showQRDialog}
         onClose={() => setShowQRDialog(false)}
+      />
+      
+      <RequestLeaveDialog
+        isOpen={showRequestLeave}
+        onClose={() => setShowRequestLeave(false)}
       />
     </div>
   );

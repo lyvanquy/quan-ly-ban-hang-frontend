@@ -88,3 +88,6 @@ export * from "./useNotifications";
 
 // Reports
 export * from "./useReports";
+
+// CRM
+export * from "./useCrm";

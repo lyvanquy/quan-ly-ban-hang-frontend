@@ -397,6 +397,25 @@ export default function CustomerDetailPage() {
               </div>
 
               <div>
+                <p className="text-sm text-gray-600 dark:text-gray-400">Điểm thưởng</p>
+                <div className="mt-1 flex items-center gap-2">
+                  <span className="font-bold text-orange-600 dark:text-orange-400">
+                    {customer.rewardPoints || 0}
+                  </span>
+                  <span className="text-xs text-gray-500">điểm</span>
+                </div>
+              </div>
+
+              {customer.rewardCode && (
+                <div>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">Mã thưởng</p>
+                  <p className="mt-1 font-mono text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded inline-block text-sm border border-gray-200 dark:border-gray-700">
+                    {customer.rewardCode}
+                  </p>
+                </div>
+              )}
+
+              <div>
                 <p className="text-sm text-gray-600 dark:text-gray-400">Loại khách hàng</p>
                 <div className="mt-1">
                   <Badge color={customer.customerType === "individual" ? "blue" : "purple"}>

@@ -40,7 +40,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
   return (
     <div
       ref={dropdownRef}
-      className={`${className}`}
+      className={`absolute right-0 z-50 mt-2 rounded-md bg-white shadow-lg  focus:outline-none dark:border-gray-700 dark:bg-gray-800 ${className}`}
     >
       {children}
     </div>

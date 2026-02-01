@@ -84,6 +84,18 @@ export const createCustomerSchema = z.object({
     .max(255, "Ghi chú không được quá 255 ký tự")
     .optional(),
 
+  rewardPoints: z
+    .number()
+    .int("Điểm thưởng phải là số nguyên")
+    .nonnegative("Điểm thưởng phải >= 0")
+    .default(0),
+
+  rewardCode: z
+    .string()
+    .max(50, "Mã thưởng không được quá 50 ký tự")
+    .optional()
+    .or(z.literal("")),
+
   status: z.enum(["active", "inactive", "blacklisted"]).default("active"),
 }).refine(
   (data) => {
@@ -181,6 +193,18 @@ export const updateCustomerSchema = z.object({
     .string()
     .max(255, "Ghi chú không được quá 255 ký tự")
     .optional(),
+
+  rewardPoints: z
+    .number()
+    .int("Điểm thưởng phải là số nguyên")
+    .nonnegative("Điểm thưởng phải >= 0")
+    .optional(),
+
+  rewardCode: z
+    .string()
+    .max(50, "Mã thưởng không được quá 50 ký tự")
+    .optional()
+    .or(z.literal("")),
 
   status: z.enum(["active", "inactive", "blacklisted"]).optional(),
 });

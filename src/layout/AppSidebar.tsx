@@ -38,7 +38,7 @@ const navItems: NavItem[] = [
     subItems: [
       { name: "Khách hàng", path: "/customers", pro: false },
       { name: "Phiếu hỗ trợ", path: "/ticket", pro: false },
-      { name: "Nhiệm vụ CSKH", path: "/GET_TASK", pro: false },
+      { name: "Nhiệm vụ CSKH", path: "/get-task", pro: false },
     ],
   },
   {
@@ -114,6 +114,7 @@ const navItems: NavItem[] = [
     subItems: [
       { name: "Nhân viên", path: "/users", pro: false },
       { name: "Chấm công", path: "/hr/attendance", pro: false },
+      { name: "Tăng ca", path: "/hr/overtime", pro: false, new: true },
       { name: "Lương", path: "/hr/salary", pro: false },
     ],
   },

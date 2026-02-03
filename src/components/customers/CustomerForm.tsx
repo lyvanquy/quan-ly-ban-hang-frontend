@@ -76,6 +76,8 @@ export default function CustomerForm({
             : "",
           issuedBy: customer.issuedBy || "",
           creditLimit: customer.creditLimit,
+          rewardPoints: customer.rewardPoints || 0,
+          rewardCode: customer.rewardCode || "",
           notes: customer.notes || "",
           status: customer.status,
         }
@@ -83,6 +85,7 @@ export default function CustomerForm({
           customerType: "individual",
           classification: "retail",
           creditLimit: 0,
+          rewardPoints: 0,
           status: "active",
         },
   });
@@ -432,6 +435,48 @@ export default function CustomerForm({
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               Hạn mức công nợ tối đa được phép
             </p>
+          </div>
+        </div>
+      </div>
+      
+      {/* Reward Information */}
+      <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+        <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+          Thông tin tích điểm
+        </h2>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          {/* Reward Points */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Điểm thưởng
+            </label>
+            <input
+              type="number"
+              {...register("rewardPoints", { valueAsNumber: true })}
+              min="0"
+              placeholder="0"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+            {errors.rewardPoints && (
+              <p className="mt-1 text-sm text-red-600">{errors.rewardPoints.message}</p>
+            )}
+          </div>
+
+          {/* Reward Code */}
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Mã thưởng (Code)
+            </label>
+            <input
+              type="text"
+              {...register("rewardCode")}
+              placeholder="VD: VIP-2024"
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+            />
+            {errors.rewardCode && (
+              <p className="mt-1 text-sm text-red-600">{errors.rewardCode.message}</p>
+            )}
           </div>
         </div>
       </div>

@@ -66,6 +66,12 @@ export default function CustomerTable({
                 Phân loại
               </th>
               <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Điểm thưởng
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                Mã thưởng
+              </th>
+              <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Liên hệ
               </th>
               <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
@@ -121,6 +127,23 @@ export default function CustomerTable({
                   >
                     {CUSTOMER_CLASSIFICATION_LABELS[customer.classification]}
                   </Badge>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                   <div className="flex items-center gap-1">
+                      <span className="font-semibold text-orange-600 dark:text-orange-400">
+                        {customer.rewardPoints || 0}
+                      </span>
+                      <span className="text-xs text-gray-500">điểm</span>
+                   </div>
+                </TableCell>
+                <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 font-mono">
+                    {customer.rewardCode ? (
+                        <span className="bg-gray-100 px-2 py-1 rounded text-xs border border-gray-200 dark:bg-gray-800 dark:border-gray-700">
+                            {customer.rewardCode}
+                        </span>
+                    ) : (
+                        <span className="text-gray-400">—</span>
+                    )}
                 </TableCell>
                 <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
                   <div className="space-y-1">

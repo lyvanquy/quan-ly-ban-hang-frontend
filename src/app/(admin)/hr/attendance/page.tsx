@@ -9,11 +9,14 @@ import AttendanceMonthlyMatrix from "@/components/attendance/AttendanceMonthlyMa
 import DailyStatsCard from "@/components/attendance/DailyStatsCard";
 import AttendanceApprovalsTab from "@/components/attendance/AttendanceApprovalsTab";
 import AttendanceToolbar from "@/components/attendance/AttendanceToolbar";
+import GenerateQRDialog from "@/components/attendance/GenerateQRDialog";
+import RequestLeaveDialog from "@/components/attendance/RequestLeaveDialog";
 import AttendanceStatusBadge, {
   TimeDisplay,
   WorkHoursDisplay,
   LeaveTypeDisplay,
 } from "@/components/attendance/AttendanceStatus";
+import { ClassicCard } from "@/components/ui/card/StatCards";
 import type { Attendance, AttendanceStatistics, User } from "@/types";
 import {
   Calendar,
@@ -24,6 +27,7 @@ import {
   UserX,
   Grid3x3,
   CheckCircle2,
+  QrCode,
 } from "lucide-react";
 
 export default function AttendancePage() {
@@ -35,6 +39,8 @@ export default function AttendancePage() {
   });
   const [selectedUserId, setSelectedUserId] = useState<number | "me">("me");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [showQRDialog, setShowQRDialog] = useState(false);
+  const [showRequestLeave, setShowRequestLeave] = useState(false);
 
   // Fetch data
   const isMyView = selectedUserId === "me";
@@ -80,8 +86,20 @@ export default function AttendancePage() {
           </p>
         </div>
 
-        {/* View Mode Toggle */}
-        <div className="flex items-center gap-2 rounded-lg border border-gray-200 p-1 dark:border-gray-700">
+        <div className="flex items-center gap-3">
+          {/* QR Code Button */}
+          <Can permission="update_attendance">
+            <button
+              onClick={() => setShowQRDialog(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 transition-colors"
+            >
+              <QrCode className="h-4 w-4" />
+              Tạo QR
+            </button>
+          </Can>
+
+          {/* View Mode Toggle */}
+          <div className="flex items-center gap-2 rounded-lg border border-gray-200 p-1 dark:border-gray-700">
           <button
             onClick={() => setViewMode("matrix")}
             className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
@@ -116,114 +134,43 @@ export default function AttendancePage() {
             Danh sách
           </button>
         </div>
+        </div>
       </div>
 
       {/* Statistics Cards */}
       {statistics && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Card 1: Ngày có mặt */}
-          <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-green-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
-            <div className="flex items-center justify-between relative z-10">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Ngày Có Mặt
-                </p>
-                <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">
-                  {statistics?.presentDays || 0}
-                </p>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                  <UserCheck className="h-7 w-7 text-green-600 dark:text-green-400" strokeWidth={2} />
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                Nhân viên đã chấm công
-              </p>
-            </div>
-          </div>
-
-          {/* Card 2: Ngày vắng */}
-          <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-red-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-red-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-3xl -z-0" />
-            <div className="flex items-center justify-between relative z-10">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Ngày Vắng
-                </p>
-                <p className="mt-3 text-3xl font-bold text-red-600 dark:text-red-400 transition-all duration-300 group-hover:scale-110">
-                  {statistics?.absentDays || 0}
-                </p>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-0 bg-red-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                <div className="relative border-2 border-red-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                  <UserX className="h-7 w-7 text-red-600 dark:text-red-400" strokeWidth={2} />
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-red-200 dark:border-red-900">
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                Nhân viên vắng mặt
-              </p>
-            </div>
-          </div>
-
-          {/* Card 3: Tổng giờ công */}
-          <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-            <div className="flex items-center justify-between relative z-10">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  Tổng Giờ Công
-                </p>
-                <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">
-                  {(statistics?.totalWorkHours || 0).toFixed(1)}h
-                </p>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                  <Clock className="h-7 w-7 text-blue-600 dark:text-blue-400" strokeWidth={2} />
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                Tính trong kỳ
-              </p>
-            </div>
-          </div>
-
-          {/* Card 4: TB giờ/ngày */}
-          <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] cursor-pointer dark:border-gray-800 dark:from-gray-900 dark:to-purple-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
-            <div className="flex items-center justify-between relative z-10">
-              <div className="flex-1">
-                <p className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                  TB Giờ/Ngày
-                </p>
-                <p className="mt-3 text-3xl font-bold text-purple-600 dark:text-purple-400 transition-all duration-300 group-hover:scale-110">
-                  {(statistics?.averageWorkHours || 0).toFixed(1)}h
-                </p>
-              </div>
-              <div className="relative">
-                <div className="absolute inset-0 bg-purple-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                <div className="relative border-2 border-purple-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                  <TrendingUp className="h-7 w-7 text-purple-600 dark:text-purple-400" strokeWidth={2} />
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 pt-4 border-t border-purple-200 dark:border-purple-900">
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                Bình quân mỗi ngày
-              </p>
-            </div>
-          </div>
+          <ClassicCard
+            title="Ngày Có Mặt"
+            value={statistics?.presentDays || 0}
+            icon={UserCheck}
+            color="green"
+            description="Nhân viên đã chấm công"
+          />
+          
+          <ClassicCard
+            title="Ngày Vắng"
+            value={statistics?.absentDays || 0}
+            icon={UserX}
+            color="red"
+            description="Nhân viên vắng mặt"
+          />
+          
+          <ClassicCard
+            title="Tổng Giờ Công"
+            value={`${(statistics?.totalWorkHours || 0).toFixed(1)}h`}
+            icon={Clock}
+            color="blue"
+            description="Tính trong kỳ"
+          />
+          
+          <ClassicCard
+            title="TB Giờ/Ngày"
+            value={`${(statistics?.averageWorkHours || 0).toFixed(1)}h`}
+            icon={TrendingUp}
+            color="purple"
+            description="Bình quân mỗi ngày"
+          />
         </div>
       )}
 
@@ -318,10 +265,6 @@ export default function AttendancePage() {
               attendances={attendances}
               users={users}
               month={selectedMonth}
-              onImport={(file) => {
-                // TODO: Implement import functionality
-                console.log("Import file:", file);
-              }}
             />
           </Can>
 
@@ -441,6 +384,17 @@ export default function AttendancePage() {
       {activeTab === "approvals" && (
         <AttendanceApprovalsTab attendances={attendances} users={users} />
       )}
+
+      {/* QR Code Dialog */}
+      <GenerateQRDialog
+        isOpen={showQRDialog}
+        onClose={() => setShowQRDialog(false)}
+      />
+      
+      <RequestLeaveDialog
+        isOpen={showRequestLeave}
+        onClose={() => setShowRequestLeave(false)}
+      />
     </div>
   );
 }

@@ -84,7 +84,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(({
         name={name}
         placeholder={placeholder}
         value={formattedValue}
-        onChange={onChange}
+        onChange={onChange || (() => {})}
         min={min}
         max={max}
         step={step}

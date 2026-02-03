@@ -1,10 +1,5 @@
 "use client";
 
-/**
- * Delivery Detail Page
- * Chi tiết giao hàng với actions: Update Status, Upload Proof, Settle
- */
-
 import React, { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -13,6 +8,9 @@ import {
   useUpdateDeliveryStatus,
   useSettleDelivery,
   useDeleteDelivery,
+  useFailDelivery,
+  useAssignDeliveryStaff,
+  useUsers,
 } from "@/hooks/api";
 import Button from "@/components/ui/button/Button";
 import DeliveryStatus, {
@@ -54,6 +52,13 @@ export default function DeliveryDetailPage() {
 
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showSettleModal, setShowSettleModal] = useState(false);
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [selectedStaffId, setSelectedStaffId] = useState<number | null>(null);
+
+  // Fetch Users (for staff assignment)
+  const { data: usersData } = useUsers({ page: 1, limit: 100 });
+  const users = (usersData as any)?.data || []; // Safe cast if types are messy
+  const staffList = Array.isArray(users) ? users : []; 
 
   // Fetch data
   const { data, isLoading, error } = useDelivery(deliveryId);
@@ -62,25 +67,38 @@ export default function DeliveryDetailPage() {
 
   // Mutations
   const updateStatus = useUpdateDeliveryStatus();
+  const failDelivery = useFailDelivery();
   const settle = useSettleDelivery();
   const deleteDelivery = useDeleteDelivery();
+  const assignStaff = useAssignDeliveryStaff();
 
   // Status form
   const [selectedStatus, setSelectedStatus] = useState<DeliveryStatusType>("delivered");
-  const [statusData, setStatusData] = useState<Partial<UpdateDeliveryStatusDto>>({});
+  const [statusData, setStatusData] = useState<Partial<UpdateDeliveryStatusDto> & { cancelOrder?: boolean }>({});
 
   // Handle Update Status
   const handleUpdateStatus = async () => {
     if (!delivery) return;
 
     try {
-      await updateStatus.mutateAsync({
-        id: deliveryId,
-        data: {
-          deliveryStatus: selectedStatus,
-          ...statusData,
-        },
-      });
+      if (selectedStatus === 'failed') {
+          await failDelivery.mutateAsync({
+            id: deliveryId,
+            data: {
+              failureReason: statusData.failureReason || 'Giao hàng thất bại',
+              notes: statusData.notes,
+              cancelOrder: statusData.cancelOrder,
+            },
+          });
+      } else {
+        await updateStatus.mutateAsync({
+          id: deliveryId,
+          data: {
+            deliveryStatus: selectedStatus,
+            ...statusData,
+          },
+        });
+      }
       setShowStatusModal(false);
       setStatusData({});
     } catch (error) {
@@ -124,6 +142,21 @@ export default function DeliveryDetailPage() {
     } catch (error) {
       console.error("Failed to delete delivery:", error);
     }
+  };
+
+  // Handle Assign Staff
+  const handleAssignStaff = async () => {
+      if (!delivery || !selectedStaffId) return;
+      
+      try {
+          await assignStaff.mutateAsync({
+              id: deliveryId,
+              deliveryStaffId: selectedStaffId
+          });
+          setShowAssignModal(false);
+      } catch (error) {
+          console.error("Failed to assign staff", error);
+      }
   };
 
   if (isLoading) {
@@ -185,15 +218,26 @@ export default function DeliveryDetailPage() {
             {canUpdateStatus && (
               <Button
                 variant="primary"
-                icon={CheckCircle}
+                startIcon={<CheckCircle className="h-4 w-4" />}
                 onClick={() => setShowStatusModal(true)}
               >
                 Cập nhật trạng thái
               </Button>
             )}
 
+            {/* Assign Staff Button */}
+            {delivery.deliveryStatus === 'pending' && (
+                <Button
+                    variant="outline"
+                    startIcon={<User className="h-4 w-4" />}
+                    onClick={() => setShowAssignModal(true)}
+                >
+                    Phân công
+                </Button>
+            )}
+
             {canSettle && (
-              <Button variant="success" icon={DollarSign} onClick={handleSettle}>
+              <Button variant="success" startIcon={<DollarSign className="h-4 w-4" />} onClick={handleSettle}>
                 Quyết toán
               </Button>
             )}
@@ -203,13 +247,38 @@ export default function DeliveryDetailPage() {
             {delivery.deliveryStatus === "pending" && (
               <Button
                 variant="danger"
-                icon={Trash2}
+                startIcon={<Trash2 className="h-4 w-4" />}
                 onClick={handleDelete}
                 loading={deleteDelivery.isPending}
               >
                 Xóa
               </Button>
             )}
+          </Can>
+          
+          <Can permission="sales.create">
+             {/* Redirect Button - Logic: Fail Current -> Create New */}
+             {(delivery.deliveryStatus === 'in_transit' || delivery.deliveryStatus === 'pending') && (
+                <Button
+                  variant="warning"
+                  startIcon={<Truck className="h-4 w-4" />}
+                  onClick={() => {
+                     if(window.confirm("Bắt đầu quy trình chuyển hoàn & tạo đơn mới?\n\nHệ thống sẽ:\n1. Hủy đơn hiện tại & Trả hàng về kho.\n2. Chuyển bạn đến trang tạo đơn mới.")) {
+                        failDelivery.mutateAsync({
+                            id: deliveryId,
+                            data: {
+                                failureReason: 'Chuyển hoàn & Tạo đơn mới',
+                                cancelOrder: true
+                            }
+                        }).then(() => {
+                            router.push(`/sales/orders/create?from_delivery=${deliveryId}`);
+                        });
+                     }
+                  }}
+                >
+                  Chuyển hoàn & Tạo đơn mới
+                </Button>
+             )}
           </Can>
         </div>
       </div>
@@ -603,6 +672,26 @@ export default function DeliveryDetailPage() {
                   />
                 </div>
               )}
+              
+              {selectedStatus === "failed" && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="cancelOrder"
+                    checked={statusData.cancelOrder || false}
+                    onChange={(e) =>
+                      setStatusData({
+                        ...statusData,
+                        cancelOrder: e.target.checked,
+                      })
+                    }
+                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="cancelOrder" className="text-sm font-medium text-red-600 dark:text-red-400">
+                    Hủy đơn hàng & Trả hàng về kho (Không cần duyệt)
+                  </label>
+                </div>
+              )}
 
               {/* Notes */}
               <div>
@@ -641,6 +730,55 @@ export default function DeliveryDetailPage() {
                 Cập nhật
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Assign Staff Modal */}
+      {showAssignModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
+             <h3 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+               Phân công nhân viên giao hàng
+             </h3>
+             
+             <div className="space-y-4">
+                <div>
+                   <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Chọn nhân viên
+                   </label>
+                   <select
+                      className="w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-600 dark:bg-gray-800"
+                      value={selectedStaffId || ""}
+                      onChange={(e) => setSelectedStaffId(Number(e.target.value))}
+                   >
+                       <option value="">-- Chọn nhân viên --</option>
+                       {staffList.map(user => (
+                           <option key={user.id} value={user.id}>
+                               {user.full_name} ({user.username})
+                           </option>
+                       ))}
+                   </select>
+                </div>
+                
+                <div className="mt-6 flex gap-3">
+                  <Button
+                    variant="ghost"
+                    onClick={() => setShowAssignModal(false)}
+                    className="flex-1"
+                  >
+                    Hủy
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={handleAssignStaff}
+                    loading={assignStaff.isPending}
+                    className="flex-1"
+                    disabled={!selectedStaffId}
+                  >
+                    Lưu
+                  </Button>
+                </div>
+             </div>
           </div>
         </div>
       )}

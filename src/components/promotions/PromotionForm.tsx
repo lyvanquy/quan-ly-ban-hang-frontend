@@ -9,6 +9,7 @@ import type {
   PromotionType,
   ApplicableTo,
   PromotionConditions,
+  Product,
 } from "@/types";
 import { useProducts } from "@/hooks/api";
 import Button from "@/components/ui/button/Button";
@@ -46,13 +47,12 @@ export default function PromotionForm({
     initialData?.conditions || {}
   );
 
-  const { data: productsData } = useProducts({ 
+  const { data: productsData } = useProducts({
     status: "active",
     productType: ["finished_product", "goods"],
     limit: 1000
   });
-  const products = productsData?.data || [];
-  console.log('product', products);
+  const products = productsData?.data as unknown as Product[];
 
   const {
     register,
@@ -63,6 +63,7 @@ export default function PromotionForm({
     formState: { errors },
   } = useForm<CreatePromotionFormData>({
     resolver: zodResolver(createPromotionSchema),
+    shouldUnregister: true,
     defaultValues: {
       promotionCode: initialData?.promotionCode || "",
       promotionName: initialData?.promotionName || "",
@@ -90,12 +91,17 @@ export default function PromotionForm({
   const discountValue = watch("discountValue");
 
   const handleFormSubmit = async (data: CreatePromotionFormData) => {
+    console.log("CON CÓC QUÝ", data)
     const submitData: CreatePromotionDto = {
       ...data,
       conditions: showConditionsBuilder ? conditions : undefined,
     };
     await onSubmit(submitData);
   };
+
+  const handleClick = async (data: any) => {
+    console.log()
+  }
 
   const getPromotionTypeIcon = (type: PromotionType) => {
     const icons = {
@@ -106,9 +112,13 @@ export default function PromotionForm({
     };
     return icons[type];
   };
-
   return (
-    <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(
+      handleFormSubmit,
+      (errors) => {
+        console.log("❌ VALIDATION ERRORS", errors);
+      }
+    )} className="space-y-6">
       {/* Promotion Type Selection */}
       <div>
         <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -125,11 +135,10 @@ export default function PromotionForm({
           ).map((type) => (
             <label
               key={type}
-              className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition-colors ${
-                promotionType === type
-                  ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
-                  : "border-gray-300 hover:border-gray-400 dark:border-gray-600"
-              }`}
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 p-4 transition-colors ${promotionType === type
+                ? "border-blue-500 bg-blue-50 dark:bg-blue-900/20"
+                : "border-gray-300 hover:border-gray-400 dark:border-gray-600"
+                }`}
             >
               <input
                 type="radio"
@@ -195,28 +204,31 @@ export default function PromotionForm({
 
       {/* Discount Value */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            Giá trị giảm <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <input
-              type="number"
-              step="0.01"
-              {...register("discountValue", { valueAsNumber: true })}
-              placeholder={promotionType === "percent_discount" ? "20" : "100000"}
-              className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-            />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">
-              {promotionType === "percent_discount" ? "%" : "đ"}
-            </span>
+        {promotionType !== "buy_x_get_y" && promotionType !== "gift" && (
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Giá trị giảm <span className="text-red-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type="number"
+                step="0.01"
+                {...register("discountValue", { valueAsNumber: true })}
+                placeholder={promotionType === "percent_discount" ? "20" : "100000"}
+                className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500">
+                {promotionType === "percent_discount" ? "%" : "đ"}
+              </span>
+            </div>
+            {errors.discountValue && (
+              <p className="mt-1 text-sm text-red-600">
+                {errors.discountValue.message}
+              </p>
+            )}
           </div>
-          {errors.discountValue && (
-            <p className="mt-1 text-sm text-red-600">
-              {errors.discountValue.message}
-            </p>
-          )}
-        </div>
+
+        )}
 
         {promotionType === "percent_discount" && (
           <div>
@@ -427,39 +439,39 @@ export default function PromotionForm({
                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
                   >
                     <option value={0}>Chọn sản phẩm...</option>
-                    {products.map((product: any) => (
+                    {products.map((product) => (
                       <option key={product.id} value={product.id}>
-                        {product.product_name} - {product.product_code}
+                        {product.productName}
                       </option>
                     ))}
                   </select>
 
                   {(promotionType === "buy_x_get_y" ||
                     promotionType === "gift") && (
-                    <div className="grid grid-cols-2 gap-3">
-                      <select
-                        {...register(`products.${index}.giftProductId`, {
-                          valueAsNumber: true,
-                        })}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                      >
-                        <option value={0}>Sản phẩm tặng...</option>
-                        {products.map((product: any) => (
-                          <option key={product.id} value={product.id}>
-                            {product.product_name}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="number"
-                        {...register(`products.${index}.giftQuantity`, {
-                          valueAsNumber: true,
-                        })}
-                        placeholder="SL tặng"
-                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                      />
-                    </div>
-                  )}
+                      <div className="grid grid-cols-2 gap-3">
+                        <select
+                          {...register(`products.${index}.giftProductId`, {
+                            valueAsNumber: true,
+                          })}
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        >
+                          <option value={0}>Sản phẩm tặng...</option>
+                          {products.map((product: any) => (
+                            <option key={product.id} value={product.id}>
+                              {product.productName}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          {...register(`products.${index}.giftQuantity`, {
+                            valueAsNumber: true,
+                          })}
+                          placeholder="SL tặng"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        />
+                      </div>
+                    )}
                 </div>
 
                 <button
@@ -475,6 +487,87 @@ export default function PromotionForm({
         </div>
       )}
 
+      {applicableTo === "all" && (
+        <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="font-semibold text-gray-900 dark:text-white">
+              Sản phẩm áp dụng
+            </h3>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                append({
+                  productId: 0,
+                  minQuantity: 1,
+                  giftQuantity: 0,
+                })
+              }
+            >
+              <Plus className="mr-2 h-4 w-4" />
+              Thêm sản phẩm
+            </Button>
+          </div>
+
+          <div className="space-y-3">
+            {fields.map((field, index) => (
+              <div
+                key={field.id}
+                className="flex items-start gap-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700"
+              >
+                <div className="flex-1 space-y-3">
+                  <select
+                    {...register(`products.${index}.productId`, {
+                      valueAsNumber: true,
+                    })}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                  >
+                    <option value={0}>Tất cả sản phẩm</option>
+                  </select>
+
+                  {(promotionType === "buy_x_get_y" ||
+                    promotionType === "gift") && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <select
+                          {...register(`products.${index}.giftProductId`, {
+                            valueAsNumber: true,
+                          })}
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        >
+                          <option value={0}>Sản phẩm tặng...</option>
+                          {products.map((product: any) => (
+                            <option key={product.id} value={product.id}>
+                              {product.productName}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          {...register(`products.${index}.giftQuantity`, {
+                            valueAsNumber: true,
+                          })}
+                          placeholder="SL tặng"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-white"
+                        />
+                      </div>
+                    )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => remove(index)}
+                  className="rounded p-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+
       {/* Preview */}
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-900/20">
         <h3 className="mb-2 font-semibold text-blue-900 dark:text-blue-300">
@@ -484,7 +577,7 @@ export default function PromotionForm({
           {promotionType === "percent_discount" &&
             `Giảm ${discountValue}% cho đơn hàng`}
           {promotionType === "fixed_discount" &&
-            `Giảm ${discountValue.toLocaleString()}đ cho đơn hàng`}
+            `Giảm ${discountValue?.toLocaleString()}đ cho đơn hàng`}
           {promotionType === "buy_x_get_y" && `Mua X tặng Y`}
           {promotionType === "gift" && `Tặng quà khi mua hàng`}
         </p>
@@ -509,8 +602,11 @@ export default function PromotionForm({
           variant="primary"
           size="sm"
           disabled={loading}
+          onClick={handleClick}
           isLoading={loading}
+
         >
+
           <FileText className="mr-2 h-4 w-4" />
           {loading ? "Đang lưu..." : initialData ? "Cập nhật chương trình" : "Tạo chương trình"}
         </Button>

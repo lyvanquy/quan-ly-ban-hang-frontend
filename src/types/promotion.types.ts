@@ -102,7 +102,7 @@ export interface CreatePromotionDto {
   promotionCode: string;
   promotionName: string;
   promotionType: PromotionType;
-  discountValue: number;
+  discountValue?: number;
   maxDiscountValue?: number;
   startDate: string;
   endDate: string;

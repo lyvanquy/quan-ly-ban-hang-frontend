@@ -15,8 +15,8 @@ import { useForm } from "react-hook-form";
 import { DebtType } from "@/types/debt-reconciliation.types";
 
 const TABS = [
-  { id: 'SNAP', label: '⚡ Cập nhật nhanh' },
-  { id: 'FULL', label: '🛠️ Sửa lỗi / Reset' }
+  { id: 'SNAP', label: '⚡ Cập nhật nhanh công nợ trong kỳ' },
+  { id: 'FULL', label: '🛠️ Cập nhật và tính lại toàn bộ công nợ' }
 ];
 
 // ✅ Nhận props từ cha để điều khiển Modal Create
@@ -104,7 +104,7 @@ export default function DebtReconciliationModals({ isCreateOpen, closeCreate }: 
       {/* ========================================================= */}
       {/* 2. MODAL GỬI EMAIL - VẪN DÙNG STORE (VÌ GỌI TỪ TABLE ROW) */}
       {/* ========================================================= */}
-      <Modal
+      {/* <Modal
         isOpen={store.isEmailModalOpen}
         onClose={store.closeEmailModal}
         className="max-w-lg p-0 overflow-hidden rounded-xl"
@@ -141,7 +141,7 @@ export default function DebtReconciliationModals({ isCreateOpen, closeCreate }: 
                 }}
             />
         </div>
-      </Modal>
+      </Modal> */}
     </>
   );
 }

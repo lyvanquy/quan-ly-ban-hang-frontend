@@ -19,11 +19,12 @@ export const applicableToEnum = z.enum([
 
 // Promotion Product Schema
 export const promotionProductSchema = z.object({
-  productId: z.number().int().positive("Vui lòng chọn sản phẩm"),
+  // productId: z.number().int().positive("Vui lòng chọn sản phẩm"),
+  productId: z.union([z.literal(0), z.number().int().positive()]),
   discountValueOverride: z.number().min(0).optional(),
   minQuantity: z.number().int().min(1).optional(),
   giftProductId: z.number().int().positive().optional(),
-  giftQuantity: z.number().int().min(0).optional(),
+  giftQuantity: z.number().int().min(1).optional(),
   note: z.string().max(255).optional(),
 });
 
@@ -46,7 +47,7 @@ export const createPromotionSchema = z.object({
     "buy_x_get_y",
     "gift",
   ]),
-  discountValue: z.number().min(0, "Giá trị giảm phải >= 0"),
+  discountValue: z.number().min(0, "Giá trị giảm phải >= 0").optional(),
   maxDiscountValue: z.number().optional(),
   startDate: z.string().min(1, "Vui lòng chọn ngày bắt đầu"),
   endDate: z.string().min(1, "Vui lòng chọn ngày kết thúc"),
@@ -65,7 +66,7 @@ export const createPromotionSchema = z.object({
   products: z
     .array(
       z.object({
-        productId: z.number().int().positive(),
+        productId: z.union([z.literal(0), z.number().int().positive()]),
         discountValueOverride: z.number().optional(),
         minQuantity: z.number().int().min(1).optional(),
         giftProductId: z.number().int().positive().optional(),

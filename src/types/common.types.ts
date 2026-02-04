@@ -44,6 +44,12 @@ export interface PaginationMeta {
   totalPages: number;
 }
 
+// Paginated Response Interface
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta: PaginationMeta;
+}
+
 // Pagination Params
 export interface PaginationParams {
   page?: number;

@@ -164,16 +164,21 @@ export function useActivityLogs(limit = 10) {
 // Get Full Dashboard Stats (Optimized All-in-One)
 export function useDashboardStats(
   period: 'day' | 'week' | 'month' = 'month',
-  customDateRange?: { from: string; to: string } | null
+  customDateRange?: { from: string; to: string } | null,
+  warehouseId?: number | null
 ) {
   return useQuery({
     queryKey: customDateRange 
-      ? [...dashboardKeys.fullData(), customDateRange.from, customDateRange.to]
-      : [...dashboardKeys.fullData(), period],
+      ? [...dashboardKeys.fullData(), customDateRange.from, customDateRange.to, warehouseId]
+      : [...dashboardKeys.fullData(), period, warehouseId],
     queryFn: async () => {
-      const params = customDateRange
+      const params: any = customDateRange
         ? { fromDate: customDateRange.from, toDate: customDateRange.to }
         : { period };
+      
+      if (warehouseId) {
+        params.warehouseId = warehouseId;
+      }
       
       const response = await api.get<ApiResponse<any>>(
         "/reports/dashboard/stats",

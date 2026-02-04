@@ -1,8 +1,3 @@
-/**
- * NotificationDropdown Component
- * Dropdown panel showing recent notifications
- */
-
 "use client";
 
 import React from "react";
@@ -40,11 +35,26 @@ export interface NotificationDropdownProps {
   onClose: () => void;
 }
 
+const getIcon = (type: string) => {
+  const iconMap: Record<string, React.ReactNode> = {
+    system: <Info className="w-5 h-5" />,
+    low_stock: <Archive className="w-5 h-5" />,
+    expiry_warning: <AlertTriangle className="w-5 h-5" />,
+    debt_overdue: <DollarSign className="w-5 h-5" />,
+    order_new: <ShoppingCart className="w-5 h-5" />,
+    approval_required: <CheckCircle className="w-5 h-5" />,
+    reminder: <Bell className="w-5 h-5" />,
+    announcement: <Megaphone className="w-5 h-5" />,
+  };
+  return iconMap[type] || <Info className="w-5 h-5" />;
+};
+
 export default function NotificationDropdown({
   isOpen,
   onClose,
 }: NotificationDropdownProps) {
   const { data: notificationsData, isLoading } = useUnreadNotifications();
+  console.log('notificationsData', notificationsData)
   const markAsRead = useMarkAsRead();
   const markAllAsRead = useMarkAllAsRead();
   const deleteNotification = useDeleteNotification();
@@ -72,19 +82,7 @@ export default function NotificationDropdown({
     await markAllAsRead.mutateAsync();
   };
 
-  const getIcon = (type: string) => {
-    const iconMap: Record<string, React.ReactNode> = {
-      system: <Info className="w-5 h-5" />,
-      low_stock: <Archive className="w-5 h-5" />,
-      expiry_warning: <AlertTriangle className="w-5 h-5" />,
-      debt_overdue: <DollarSign className="w-5 h-5" />,
-      order_new: <ShoppingCart className="w-5 h-5" />,
-      approval_required: <CheckCircle className="w-5 h-5" />,
-      reminder: <Bell className="w-5 h-5" />,
-      announcement: <Megaphone className="w-5 h-5" />,
-    };
-    return iconMap[type] || <Info className="w-5 h-5" />;
-  };
+
 
   if (!isOpen) return null;
 
@@ -95,7 +93,7 @@ export default function NotificationDropdown({
         <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
           Thông báo
         </h3>
-        {notifications.length > 0 && (
+        {(notifications as any).length > 0 && (
           <button
             onClick={handleMarkAllAsRead}
             disabled={markAllAsRead.isPending}
@@ -112,7 +110,7 @@ export default function NotificationDropdown({
           <div className="flex items-center justify-center py-12">
             <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
           </div>
-        ) : notifications.length === 0 ? (
+        ) : (notifications as any).length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <BellOff className="w-12 h-12 text-gray-400 dark:text-gray-500 mb-3" />
             <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -121,7 +119,7 @@ export default function NotificationDropdown({
           </div>
         ) : (
           <div className="divide-y divide-gray-200 dark:divide-gray-700">
-            {notifications.map((notification) => (
+            {(notifications as any).map((notification: Notification) => (
               <NotificationItem
                 key={notification.id}
                 notification={notification}
@@ -135,7 +133,7 @@ export default function NotificationDropdown({
       </div>
 
       {/* Footer */}
-      {notifications.length > 0 && (
+      {(notifications as any).length > 0 && (
         <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700">
           <Link
             href="/notifications"
@@ -168,13 +166,13 @@ function NotificationItem({
   onDelete,
   onClose,
 }: NotificationItemProps) {
-  const colors = NOTIFICATION_TYPE_COLORS[notification.notification_type];
+  const colors = NOTIFICATION_TYPE_COLORS[notification.notificationType] || NOTIFICATION_TYPE_COLORS.system;
   const link = getNotificationLink(notification);
 
   const content = (
     <div
       className={`group px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors ${
-        !notification.is_read ? "bg-blue-50/50 dark:bg-blue-900/10" : ""
+        !notification.isRead ? "bg-blue-50/50 dark:bg-blue-900/10" : ""
       }`}
     >
       <div className="flex items-start gap-3">
@@ -182,7 +180,7 @@ function NotificationItem({
         <div
           className={`flex-shrink-0 p-2 rounded-lg ${colors.bg} ${colors.icon}`}
         >
-          {getIcon(notification.notification_type)}
+          {getIcon(notification.notificationType)}
         </div>
 
         {/* Content */}
@@ -192,7 +190,7 @@ function NotificationItem({
             <h4 className="text-sm font-medium text-gray-900 dark:text-gray-100 line-clamp-1">
               {notification.title}
             </h4>
-            {!notification.is_read && (
+            {!notification.isRead && (
               <span className="flex-shrink-0 w-2 h-2 bg-blue-600 rounded-full mt-1.5" />
             )}
           </div>
@@ -206,16 +204,16 @@ function NotificationItem({
           <div className="flex items-center justify-between gap-2">
             {/* Time & Type */}
             <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-              <span>{formatRelativeTime(notification.created_at)}</span>
+              <span>{formatRelativeTime(notification.createdAt)}</span>
               <span>•</span>
               <span className={colors.text}>
-                {NOTIFICATION_TYPE_LABELS[notification.notification_type]}
+                {NOTIFICATION_TYPE_LABELS[notification.notificationType]}
               </span>
             </div>
 
             {/* Actions */}
             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              {!notification.is_read && (
+              {!notification.isRead && (
                 <button
                   onClick={(e) => onMarkAsRead(e, notification.id)}
                   className="p-1.5 text-gray-600 dark:text-gray-400 hover:text-green-600 dark:hover:text-green-400 rounded hover:bg-green-100 dark:hover:bg-green-900/30"

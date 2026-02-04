@@ -5,6 +5,7 @@ export * from "./supplier.schema";
 export * from "./product.schema";
 export * from "./customer.schema";
 export * from "./warehouse.schema";
+export * from "./ticket.schema";
 export * from "./news.schema";
 export * from "./promotion.schema";
 export * from "./sales.schema";

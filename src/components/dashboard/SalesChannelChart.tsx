@@ -16,8 +16,14 @@ const CHANNEL_COLORS = {
   other: "#6b7280", // gray
 };
 
-export function SalesChannelChart() {
-  const { data: channels, isLoading } = useSalesChannels();
+interface SalesChannelChartProps {
+  initialData?: any[];
+}
+
+export function SalesChannelChart({ initialData }: SalesChannelChartProps) {
+  const { data: fetchedChannels, isLoading } = useSalesChannels();
+  const rawChannels = initialData || fetchedChannels;
+  const channels = Array.isArray(rawChannels) ? rawChannels : rawChannels?.data || [];
 
   // Prepare chart data
   const chartData: ApexOptions = React.useMemo(() => {
@@ -113,7 +119,7 @@ export function SalesChannelChart() {
           width: 12,
           height: 12,
           radius: 3,
-        },
+        } as any,
         itemMargin: {
           horizontal: 12,
           vertical: 8,

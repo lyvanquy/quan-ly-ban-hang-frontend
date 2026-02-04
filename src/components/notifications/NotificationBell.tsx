@@ -1,8 +1,3 @@
-/**
- * NotificationBell Component
- * Bell icon with unread count badge for header
- */
-
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -19,7 +14,7 @@ export default function NotificationBell() {
 
   const { data: unreadCountData, refetch: refetchUnreadCount } =
     useUnreadCount();
-  const unreadCount = unreadCountData?.data?.count || 0;
+  const unreadCount = (unreadCountData as any)?.count || 0;
 
   // Handle Socket.IO real-time notifications
   useEffect(() => {

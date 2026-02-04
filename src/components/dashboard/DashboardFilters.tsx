@@ -1,7 +1,9 @@
-"use client";
-
 import React, { useState } from "react";
 import { Calendar, Building2, ChevronDown } from "lucide-react";
+import { SimpleDatePicker } from "../form/SimpleDatePicker";
+import SearchableSelect from "../ui/SearchableSelect";
+import { useWarehouses } from "@/hooks/api/useWarehouses";
+import { Warehouse } from "@/types";
 
 interface DashboardFiltersProps {
   onPeriodChange?: (period: "today" | "week" | "month" | "custom") => void;
@@ -23,6 +25,10 @@ export function DashboardFilters({
   const [showCustomDate, setShowCustomDate] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+
+  // Fetch warehouses
+  const { data: warehousesWrapper } = useWarehouses({ page: 1, limit: 100 }); // Fetch all (reasonable limit)
+  const warehouses = warehousesWrapper?.data as unknown as Warehouse[];
 
   const handleCustomDateApply = () => {
     if (fromDate && toDate) {
@@ -74,28 +80,27 @@ export function DashboardFilters({
 
           {/* Custom Date Picker Dropdown */}
           {showCustomDate && (
-            <div className="absolute right-0 mt-2 w-64 rounded-lg bg-white p-4 shadow-lg dark:bg-gray-700 z-10">
+            <div className="absolute right-0 mt-2 w-72 rounded-lg bg-white p-4 shadow-lg dark:bg-gray-700 z-50 border border-gray-200 dark:border-gray-600">
               <div className="space-y-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Từ ngày
                   </label>
-                  <input
-                    type="date"
+                  <SimpleDatePicker
                     value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
-                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-600 dark:text-white"
+                    onChange={setFromDate}
+                    placeholder="Chọn ngày bắt đầu"
                   />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Đến ngày
                   </label>
-                  <input
-                    type="date"
+                  <SimpleDatePicker
                     value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-600 dark:text-white"
+                    onChange={setToDate}
+                    placeholder="Chọn ngày kết thúc"
+                    minDate={fromDate}
                   />
                 </div>
                 <button
@@ -112,20 +117,24 @@ export function DashboardFilters({
 
       {/* Warehouse Filter (Admin only) */}
       {isAdmin && (
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div className="flex items-center gap-2 flex-shrink-0 w-64">
           <Building2 className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-          <select
-            value={selectedWarehouse || ""}
-            onChange={(e) =>
-              onWarehouseChange?.(e.target.value ? parseInt(e.target.value) : null)
-            }
-            className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 transition-colors hover:border-gray-400 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300 dark:hover:border-gray-500 whitespace-nowrap"
-          >
-            <option value="">Tất cả kho</option>
-            <option value="1">Kho Nguyên liệu</option>
-            <option value="2">Kho Thành phẩm</option>
-            <option value="3">Kho Hàng hóa</option>
-          </select>
+          <div className="flex-1">
+            <SearchableSelect
+              options={[
+                { value: "", label: "Tất cả kho" },
+                ...(warehouses?.map((w) => ({
+                  value: w.id,
+                  label: w.warehouseName,
+                })) || []),
+              ]}
+              value={selectedWarehouse || ""}
+              onChange={(val) =>
+                onWarehouseChange?.(val && val !== "all" ? Number(val) : null)
+              }
+              placeholder="Chọn kho..."
+            />
+          </div>
         </div>
       )}
     </div>

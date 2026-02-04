@@ -21,12 +21,14 @@ export function AlertsActionsSection({
   initialLowStock,
   initialOverdueDebts,
 }: AlertsActionsSectionProps) {
-  const { data: lowStockItems = [], isLoading: lowStockLoading } = useLowStockItems();
-  const { data: overdueDebts = [], isLoading: overdueLoading } = useOverdueDebts();
+  const { data: lowStockItemsWrapper = [], isLoading: lowStockLoading } = useLowStockItems();
+  const lowStockItems = lowStockItemsWrapper as any;
+  const { data: overdueDebtsWrapper = [], isLoading: overdueLoading } = useOverdueDebts();
+  const overdueDebts = overdueDebtsWrapper as any;
 
   // Use initial data if provided, otherwise use individual APIs
-  const lowStockData = initialLowStock || (Array.isArray(lowStockItems) ? lowStockItems : lowStockItems?.data?.alerts || []);
-  const overdueDebtData = initialOverdueDebts || (Array.isArray(overdueDebts) ? overdueDebts : overdueDebts || []);
+  const lowStockData = (initialLowStock || (Array.isArray(lowStockItems) ? lowStockItems : lowStockItems?.data?.alerts || [])) as any;
+  const overdueDebtData = (initialOverdueDebts || (Array.isArray(overdueDebts) ? overdueDebts : overdueDebts || [])) as any;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -58,7 +60,7 @@ export function AlertsActionsSection({
               </div>
             ) : lowStockData && lowStockData.length > 0 ? (
               <>
-                {lowStockData.slice(0, 3).map((item, idx) => (
+                {lowStockData.slice(0, 3).map((item: any, idx: number) => (
                   <div
                     key={idx}
                     className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-700/50"
@@ -136,19 +138,6 @@ export function AlertsActionsSection({
           </p>
         </div>
 
-        {/* Pending Orders */}
-        <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
-          <div className="mb-4 flex items-center gap-2">
-            <CheckCircle className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-              Đơn hàng cần duyệt
-            </h3>
-          </div>
-          <p className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-            Không có đơn hàng chờ duyệt
-          </p>
-        </div>
-
         {/* Overdue Debts */}
         <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
           <div className="mb-4 flex items-center gap-2">
@@ -175,7 +164,7 @@ export function AlertsActionsSection({
               </div>
             ) : overdueDebtData && overdueDebtData.length > 0 ? (
               <>
-                {overdueDebtData.slice(0, 3).map((debt, idx) => (
+                {overdueDebtData.slice(0, 3).map((debt: any, idx: number) => (
                   <div
                     key={idx}
                     className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900/30 dark:bg-red-900/10"

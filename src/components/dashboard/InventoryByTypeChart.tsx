@@ -25,7 +25,8 @@ export function InventoryByTypeChart({ initialData }: InventoryByTypeChartProps)
   const { data: inventoryTypes, isLoading } = useInventoryByType();
 
   // Use initial data if provided, otherwise use API
-  const chartInventoryTypes = initialData || inventoryTypes;
+  const rawInventoryTypes = initialData || inventoryTypes;
+  const chartInventoryTypes = Array.isArray(rawInventoryTypes) ? rawInventoryTypes : rawInventoryTypes?.data || [];
 
   // Prepare chart data as Pie/Donut
   const chartData: ApexOptions = React.useMemo(() => {
@@ -123,7 +124,7 @@ export function InventoryByTypeChart({ initialData }: InventoryByTypeChartProps)
           width: 12,
           height: 12,
           radius: 3,
-        },
+        } as any,
         itemMargin: {
           horizontal: 12,
           vertical: 8,
@@ -171,7 +172,7 @@ export function InventoryByTypeChart({ initialData }: InventoryByTypeChartProps)
         <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
           Tỷ trọng Tồn kho theo loại
         </h3>
-        {inventoryTypes && inventoryTypes.length > 0 && (
+        {chartInventoryTypes && chartInventoryTypes.length > 0 && (
           <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
             Tổng: {formatNumber(totalStats.totalQuantity)} sản phẩm •{" "}
             {formatCurrency(totalStats.totalValue)}

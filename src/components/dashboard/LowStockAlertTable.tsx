@@ -6,9 +6,14 @@ import { useLowStockItems } from "@/hooks/api";
 import { formatNumber, cn } from "@/lib/utils";
 import { AlertTriangle, PackageX } from "lucide-react";
 
-export function LowStockAlertTable() {
+interface LowStockAlertTableProps {
+  initialData?: any[];
+}
+
+export function LowStockAlertTable({ initialData }: LowStockAlertTableProps) {
   const { data: response, isLoading } = useLowStockItems();
-  const items = response?.data?.alerts || [];
+  const rawItems = initialData || response?.data;
+  const items = Array.isArray(rawItems) ? rawItems : [];
 
   return (
     <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
@@ -86,28 +91,38 @@ export function LowStockAlertTable() {
               ))
             ) : items && items.length > 0 ? (
               items.map((item) => {
-                const shortage = item.product.minStockLevel - item.availableQuantity;
-                const isOutOfStock = item.availableQuantity === 0;
-                const stockPercentage = (item.availableQuantity / item.product.minStockLevel) * 100;
+                // Determine values based on whether data is from initialData (flat) or direct hook (nested)
+                const productName = item.product?.productName || item.product_name;
+                const sku = item.product?.sku || item.sku;
+                const warehouseName = item.warehouse?.warehouseName || item.warehouse_name;
+                
+                const availableQuantity = item.availableQuantity ?? item.current_stock ?? 0;
+                const minStockLevel = item.product?.minStockLevel ?? item.min_stock ?? 0;
+                const productId = item.productId || item.product_id;
+                
+                // Calculate derived values
+                const shortage = Math.max(0, minStockLevel - availableQuantity);
+                const isOutOfStock = availableQuantity === 0;
+                const stockPercentage = minStockLevel > 0 ? (availableQuantity / minStockLevel) * 100 : 0;
 
                 return (
                   <tr
-                    key={`${item.productId}-${item.warehouseId}`}
+                    key={`${productId}-${item.warehouseId || item.warehouse_id}`}
                     className="border-b border-gray-100 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
                   >
                     <td className="py-3">
                       <Link
-                        href={`/inventory/products/${item.productId}`}
+                        href={`/inventory/products/${productId}`}
                         className="font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
                       >
-                        {item.product.productName}
+                        {productName}
                       </Link>
                     </td>
                     <td className="py-3 text-gray-600 dark:text-gray-400">
-                      {item.product.sku}
+                      {sku}
                     </td>
                     <td className="py-3 text-gray-900 dark:text-white">
-                      {item.warehouse.warehouseName}
+                      {warehouseName}
                     </td>
                     <td className="py-3 text-right">
                       <span
@@ -120,11 +135,11 @@ export function LowStockAlertTable() {
                             : "text-gray-900 dark:text-white"
                         )}
                       >
-                        {formatNumber(item.availableQuantity)}
+                        {formatNumber(availableQuantity)}
                       </span>
                     </td>
                     <td className="py-3 text-right text-gray-600 dark:text-gray-400">
-                      {formatNumber(item.product.minStockLevel)}
+                      {formatNumber(minStockLevel)}
                     </td>
                     <td className="py-3 text-right">
                       <span className="font-medium text-red-600 dark:text-red-400">

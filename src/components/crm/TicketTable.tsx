@@ -1,5 +1,5 @@
 
-import React from "react";
+import React, { useState } from "react";
 import { Ticket, TicketPriority, TicketStatus } from "@/types/crm.types";
 import { 
     Table, 
@@ -8,9 +8,14 @@ import {
     TableRow, 
     TableCell 
 } from "@/components/ui/table";
-import Badge from "@/components/ui/badge/Badge"; // Corrected import
-import { Edit2, Eye, Trash2 } from "lucide-react";
+import Badge from "@/components/ui/badge/Badge";
+import { Eye, Edit2, Trash2, MoreVertical } from "lucide-react";
 import Button from "@/components/ui/button/Button";
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
+import Divider from "@/components/ui/Divider";
+import Link from "next/link";
+import { Can } from "@/components/auth";
 
 interface TicketTableProps {
   tickets: Ticket[];
@@ -20,11 +25,12 @@ interface TicketTableProps {
   onView?: (ticket: Ticket) => void;
 }
 
-const statusColors: Record<TicketStatus, "default" | "brand" | "green" | "red" | "yellow" | "gray"> = {
+const statusColors: Record<TicketStatus | "pending", "default" | "brand" | "green" | "red" | "yellow" | "gray"> = {
   open: "brand",
   in_progress: "yellow",
   resolved: "green",
   closed: "gray",
+  pending: "default",
 };
 
 const priorityColors: Record<TicketPriority, "default" | "brand" | "green" | "red" | "yellow" | "gray"> = {
@@ -41,6 +47,8 @@ export const TicketTable: React.FC<TicketTableProps> = ({
   onDelete,
   onView
 }) => {
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+
   if (isLoading) {
       return (
         <div className="flex h-64 items-center justify-center">
@@ -75,13 +83,13 @@ export const TicketTable: React.FC<TicketTableProps> = ({
           {tickets.map((ticket) => (
             <TableRow key={ticket.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
               <TableCell className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                {ticket.ticketCode}
+                {ticket.code}
               </TableCell>
               <TableCell className="px-6 py-4">
                 <div className="max-w-xs truncate text-sm font-medium text-gray-900 dark:text-white" title={ticket.title}>{ticket.title}</div>
               </TableCell>
               <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
-                {ticket.customer?.customerName || "N/A"}
+                {ticket.customerName || "N/A"}
               </TableCell>
               <TableCell className="px-6 py-4">
                  <Badge color={priorityColors[ticket.priority] as any}>
@@ -97,23 +105,87 @@ export const TicketTable: React.FC<TicketTableProps> = ({
                 {new Date(ticket.createdAt).toLocaleDateString("vi-VN")}
               </TableCell>
               <TableCell className="px-6 py-4 text-right">
-                <div className="flex justify-end gap-2">
-                 {onView && (
-                    <Button 
-                        variant="ghost" 
-                        size="sss" 
-                        onClick={() => onView(ticket)}
-                        title="Xem chi tiết"
-                    >
-                        <Eye className="w-4 h-4" />
-                    </Button>
-                )}
-                  <Button variant="ghost" size="sss" onClick={() => onEdit(ticket)} title="Chỉnh sửa">
-                    <Edit2 className="w-4 h-4" />
-                  </Button>
-                   <Button variant="ghost" size="sss" onClick={() => onDelete(ticket.id)} title="Xóa" className="text-red-500 hover:text-red-700 hover:bg-red-50">
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                <div className="relative flex items-center justify-end gap-1">
+                    {/* Quick View Link */}
+                    {onView && (
+                        <Button 
+                            variant="ghost" 
+                            size="sss" 
+                            onClick={() => onView(ticket)}
+                            title="Xem chi tiết"
+                        >
+                            <Eye className="w-4 h-4" />
+                        </Button>
+                    )}
+
+                    {/* Dropdown Menu */}
+                    <div className="relative">
+                      <Button
+                        onClick={() =>
+                          setOpenDropdownId(
+                            openDropdownId === ticket.id ? null : ticket.id
+                          )
+                        }
+                        variant="ghost"
+                        size="sss"
+                        className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                        title="Thao tác khác"
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </Button>
+
+                      <Dropdown
+                        isOpen={openDropdownId === ticket.id}
+                        onClose={() => setOpenDropdownId(null)}
+                        className="w-48 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg z-50 right-0 mr-8"
+                      >
+                        {/* Xem chi tiết */}
+                        {onView && (
+                            <DropdownItem
+                              onClick={() => {
+                                onView(ticket);
+                                setOpenDropdownId(null);
+                              }}
+                              className="text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700"
+                            >
+                              <div className="flex items-center gap-2">
+                                <Eye className="h-4 w-4" />
+                                <span>Xem chi tiết</span>
+                              </div>
+                            </DropdownItem>
+                        )}
+
+                        {/* Chỉnh sửa */}
+                        <DropdownItem
+                          onClick={() => {
+                            onEdit(ticket);
+                            setOpenDropdownId(null);
+                          }}
+                          className="text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Edit2 className="h-4 w-4" />
+                            <span>Chỉnh sửa</span>
+                          </div>
+                        </DropdownItem>
+
+                        <Divider orientation="horizontal" className="my-1" />
+
+                        {/* Xóa */}
+                        <DropdownItem
+                          onClick={() => {
+                            onDelete(ticket.id);
+                            setOpenDropdownId(null);
+                          }}
+                          className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Trash2 className="h-4 w-4" />
+                            <span>Xóa</span>
+                          </div>
+                        </DropdownItem>
+                      </Dropdown>
+                    </div>
                 </div>
               </TableCell>
             </TableRow>

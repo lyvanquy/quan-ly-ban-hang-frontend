@@ -33,7 +33,7 @@ export function useCustomers(params?: CustomerFilters & PaginationParams) {
       const response = await api.get<ApiResponse<Customer[]> & { cards: CustomerCard }>("/customers", { 
         params 
       });
-      return response;
+      return response as any as (ApiResponse<Customer[]> & { cards: CustomerCard });
     },
   });
 }

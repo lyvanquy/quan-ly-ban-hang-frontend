@@ -16,11 +16,71 @@ interface Activity {
   type: ActivityType;
 }
 
-export function RecentActivitiesTimeline() {
+interface RecentActivitiesTimelineProps {
+  initialData?: any[];
+}
+
+export function RecentActivitiesTimeline({ initialData }: RecentActivitiesTimelineProps) {
   const { data: activitiesResponse, isLoading } = useActivityLogs(10);
-  const activities = Array.isArray(activitiesResponse)
-    ? activitiesResponse
-    : activitiesResponse?.data || [];
+  
+  // Safe access to data array
+  const rawActivities = initialData || (Array.isArray(activitiesResponse) 
+    ? activitiesResponse 
+    : (activitiesResponse?.data || []));
+
+  const mapActionToText = (action: string) => {
+    switch (action) {
+      case 'create': return 'Tạo mới';
+      case 'update': return 'Cập nhật';
+      case 'delete': return 'Xóa';
+      case 'approve': return 'Phê duyệt';
+      case 'login': return 'Đăng nhập';
+      case 'logout': return 'Đăng xuất';
+      case 'cancel': return 'Hủy bỏ';
+      default: return action;
+    }
+  };
+
+  const mapTableToText = (tableName: string) => {
+    switch (tableName) {
+      case 'users': return 'Nhân viên';
+      case 'products': return 'Sản phẩm';
+      case 'orders': return 'Đơn hàng';
+      case 'sales_orders': return 'Đơn bán hàng';
+      case 'purchase_orders': return 'Đơn nhập hàng';
+      case 'inventory': return 'Kho hàng';
+      case 'attendance': return 'Chấm công';
+      case 'customers': return 'Khách hàng';
+      case 'suppliers': return 'Nhà cung cấp';
+      default: return tableName;
+    }
+  };
+
+  // Map API data to component interface
+  const activities: Activity[] = rawActivities.map((item: any) => {
+    let type: ActivityType = 'user';
+    const table = item.tableName?.toLowerCase() || '';
+    
+    if (table.includes('order') || table.includes('sale')) type = 'order';
+    else if (table.includes('inventory') || table.includes('stock') || table.includes('warehouse')) type = 'inventory';
+    else if (table.includes('production') || table.includes('bom')) type = 'production';
+    else if (table.includes('payment') || table.includes('finance') || table.includes('money')) type = 'finance';
+    
+    // Construct meaningful description
+    let description = item.reason || item.description || `Thực hiện thao tác trên ${mapTableToText(item.tableName)}`;
+    if (!description || description === 'null') {
+        description = `${mapActionToText(item.action)} ${mapTableToText(item.tableName)}`;
+    }
+
+    return {
+      id: item.id,
+      timestamp: item.timestamp || item.createdAt,
+      userName: item.user?.fullName || item.userName || item.user_name || 'Người dùng hệ thống',
+      action: mapActionToText(item.action),
+      description: item.description || description,
+      type: item.type || type,
+    };
+  });
 
   const getIcon = (type: ActivityType) => {
     const iconClass = "h-5 w-5";

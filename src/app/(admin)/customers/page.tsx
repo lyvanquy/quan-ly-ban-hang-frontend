@@ -1,16 +1,16 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
-import Link from "next/link";
-import { useCustomers, useDeleteCustomer, useCreateCustomer, useUpdateCustomer } from "@/hooks/api";
+import { useCustomers, useDeleteCustomer, useCreateCustomer } from "@/hooks/api";
 import { Can } from "@/components/auth";
 import Button from "@/components/ui/button/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import CustomerTable from "@/components/customers/CustomerTable";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import ExcelPreviewDialog from "@/components/ui/modal/ExcelPreviewDialog";
 import { GradientCard, FinancialCard, ProgressCard, MiniListCard } from "@/components/ui/card/StatCards";
 import { ApiResponse, Customer, CustomerStatus, CustomerType, CustomerClassification, DebtStatus, CustomerCard } from "@/types";
-import { Plus, Users, AlertCircle, DollarSign, Download, Upload, X, RotateCcw, SearchIcon } from "lucide-react";
+import { Plus, Users, DollarSign, Download, Upload, X, RotateCcw, SearchIcon } from "lucide-react";
 import { VIETNAM_PROVINCES } from "@/types";
 import { formatCurrency } from "@/lib/utils";
 import toast from "react-hot-toast";
@@ -39,6 +39,10 @@ export default function CustomersPage() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
 
+  // Excel Preview state
+  const [isExportPreviewOpen, setIsExportPreviewOpen] = useState(false);
+  const [exportPreviewData, setExportPreviewData] = useState<any[]>([]);
+
   // Fetch Customers
   const { data, isLoading, error } = useCustomers({
     page,
@@ -51,6 +55,7 @@ export default function CustomersPage() {
     ...(debtStatusFilter !== "all" && { debtStatus: debtStatusFilter }),
   });
   const response = data as unknown as ApiResponse<Customer[]> & { cards: CustomerCard };
+  console.log(response);
 
   const customers = response?.data || [];
   const paginationMeta = response?.meta;
@@ -100,44 +105,68 @@ export default function CustomersPage() {
     setCreditLimitFilterActive(false);
   };
 
-  // Handle Export Excel
-  const handleExportExcel = () => {
-    try {
-      const exportData = customers.map((customer) => ({
-        "Mã KH": customer.customerCode,
-        "Tên KH": customer.customerName,
-        "Loại KH": customer.customerType === "individual" ? "Cá nhân" : "Công ty",
-        "Phân loại": 
-          customer.classification === "retail" ? "Bán lẻ" :
-          customer.classification === "wholesale" ? "Bán sỉ" :
-          customer.classification === "vip" ? "VIP" :
-          customer.classification === "distributor" ? "Đại lý" : customer.classification,
-        "MST": customer.taxCode || "-",
-        "Số điện thoại": customer.phone || "-",
-        "Email": customer.email || "-",
-        "Địa chỉ": customer.address || "-",
-        "Tỉnh/TP": customer.province || "-",
-        "Quận/Huyện": customer.district || "-",
-        "Hạn mức tín dụng": customer.creditLimit || 0,
-        "Công nợ hiện tại": customer.currentDebt || 0,
-        "Trạng thái": customer.status === "active" ? "Hoạt động" : customer.status === "inactive" ? "Tạm ngưng" : "Danh sách đen",
-      }));
+  // Format data for export
+  const getFormattedExportData = () => {
+    return customers.map((customer) => ({
+      "Mã KH": customer.customerCode,
+      "Tên KH": customer.customerName,
+      "Giới tính": customer.gender === "male" ? "Nam" : customer.gender === "female" ? "Nữ" : "Khác",
+      "Loại KH": customer.customerType === "individual" ? "Cá nhân" : "Công ty",
+      "Phân loại": 
+        customer.classification === "retail" ? "Bán lẻ" :
+        customer.classification === "wholesale" ? "Bán sỉ" :
+        customer.classification === "vip" ? "VIP" :
+        customer.classification === "distributor" ? "Đại lý" : customer.classification,
+      "Người liên hệ": customer.contactPerson || "-",
+      "Điện thoại": customer.phone || "-",
+      "Email": customer.email || "-",
+      "Địa chỉ": customer.address || "-",
+      "Tỉnh/TP": customer.province || "-",
+      "Quận/Huyện": customer.district || "-",
+      "MST": customer.taxCode || "-",
+      "CCCD/CMND": customer.cccd || "-",
+      "Ngày cấp": customer.issuedAt ? new Date(customer.issuedAt).toLocaleDateString("vi-VN") : "-",
+      "Nơi cấp": customer.issuedBy || "-",
+      "Hạn mức tín dụng": customer.creditLimit || 0,
+      "Công nợ hiện tại": customer.currentDebt || 0,
+      "Điểm tích lũy": customer.rewardPoints || 0,
+      "Trạng thái": customer.status === "active" ? "Hoạt động" : customer.status === "inactive" ? "Tạm ngưng" : "Danh sách đen",
+      "Ghi chú": customer.notes || "-",
+    }));
+  };
 
-      const worksheet = XLSX.utils.json_to_sheet(exportData);
+  // Handle Export Click (Show Preview)
+  const handleExportClick = () => {
+    const data = getFormattedExportData();
+    setExportPreviewData(data);
+    setIsExportPreviewOpen(true);
+  };
+
+  // Confirm Export (Actual Download)
+  const handleConfirmExport = () => {
+    try {
+      const worksheet = XLSX.utils.json_to_sheet(exportPreviewData);
       const columnWidths = [
         { wch: 12 },   // Mã KH
         { wch: 25 },   // Tên KH
+        { wch: 10 },   // Giới tính
         { wch: 12 },   // Loại KH
         { wch: 12 },   // Phân loại
-        { wch: 15 },   // MST
-        { wch: 15 },   // Số điện thoại
-        { wch: 20 },   // Email
+        { wch: 20 },   // Người liên hệ
+        { wch: 15 },   // Điện thoại
+        { wch: 25 },   // Email
         { wch: 30 },   // Địa chỉ
         { wch: 15 },   // Tỉnh/TP
         { wch: 15 },   // Quận/Huyện
-        { wch: 18 },   // Hạn mức tín dụng
-        { wch: 18 },   // Công nợ hiện tại
+        { wch: 15 },   // MST
+        { wch: 15 },   // CCCD
+        { wch: 15 },   // Ngày cấp
+        { wch: 20 },   // Nơi cấp
+        { wch: 15 },   // Hạn mức
+        { wch: 15 },   // Công nợ
+        { wch: 12 },   // Điểm
         { wch: 15 },   // Trạng thái
+        { wch: 30 },   // Ghi chú
       ];
       worksheet["!cols"] = columnWidths;
 
@@ -148,9 +177,10 @@ export default function CustomersPage() {
       XLSX.writeFile(workbook, fileName);
       
       toast.success("Xuất danh sách khách hàng thành công!");
+      setIsExportPreviewOpen(false);
     } catch (error) {
-      toast.error("Lỗi khi xuất danh sách khách hàng");
-      console.error(error);
+        toast.error("Lỗi khi xuất danh sách khách hàng");
+        console.error(error);
     }
   };
 
@@ -390,7 +420,7 @@ export default function CustomersPage() {
             <Button
               variant="outline"
               size="ssmm"
-              onClick={handleExportExcel}
+              onClick={handleExportClick}
               disabled={customers.length === 0}
             >
               <Download className="mr-2 h-5 w-5" />
@@ -774,6 +804,15 @@ export default function CustomersPage() {
       cancelText="Hủy"
       variant="danger"
       isLoading={deleteCustomer.isPending}
+    />
+
+    {/* Excel Preview Dialog */}
+    <ExcelPreviewDialog
+      isOpen={isExportPreviewOpen}
+      onClose={() => setIsExportPreviewOpen(false)}
+      onExport={handleConfirmExport}
+      data={exportPreviewData}
+      fileName={`khachhang_${new Date().toISOString().split("T")[0]}.xlsx`}
     />
   </div>
   );

@@ -16,7 +16,7 @@ export const useTickets = (params?: any) => {
         queryKey: ["tickets", params],
         queryFn: async () => {
             const response = await axiosClient.get("/tickets", { params });
-            return response.data;
+            return response;
         }
     });
 };
@@ -50,6 +50,19 @@ export const useUpdateTicket = () => {
     return useMutation({
         mutationFn: async ({ id, data }: { id: number; data: UpdateTicketDto }) => {
             const response = await axiosClient.put(`/tickets/${id}`, data);
+            return response.data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["tickets"] });
+        }
+    });
+};
+
+export const useDeleteTicket = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: number) => {
+            const response = await axiosClient.delete(`/tickets/${id}`);
             return response.data;
         },
         onSuccess: () => {

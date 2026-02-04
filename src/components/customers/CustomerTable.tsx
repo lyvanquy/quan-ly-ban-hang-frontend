@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Divider from "@/components/ui/Divider";
 import { Customer } from "@/types";
 import { DebtStatusBadge } from "./DebtIndicator";
 import {
@@ -237,10 +238,10 @@ export default function CustomerTable({
                       <Dropdown
                         isOpen={openDropdownId === customer.id}
                         onClose={() => setOpenDropdownId(null)}
-                        className="w-56"
+                        className="w-56 border border-2"
                       >
                         {/* Tạo đơn hàng */}
-                        <Can permission="create_sales_order">
+                        {/* <Can permission="create_sales_order">
                           <DropdownItem
                             tag="a"
                             href={`/sales-orders/create?customerId=${customer.id}`}
@@ -252,10 +253,10 @@ export default function CustomerTable({
                               <span>Tạo đơn hàng</span>
                             </div>
                           </DropdownItem>
-                        </Can>
+                        </Can> */}
 
                         {/* Thu nợ */}
-                        <Can permission="create_payment_receipt">
+                        {/* <Can permission="create_payment_receipt">
                           <DropdownItem
                             tag="a"
                             href={`/finance/receipts/create?customerId=${customer.id}`}
@@ -267,7 +268,7 @@ export default function CustomerTable({
                               <span>Thu nợ</span>
                             </div>
                           </DropdownItem>
-                        </Can>
+                        </Can> */}
 
                         {/* Chỉnh sửa */}
                         <Can permission="update_customer">
@@ -283,6 +284,8 @@ export default function CustomerTable({
                             </div>
                           </DropdownItem>
                         </Can>
+
+                        <Divider orientation="horizontal" />
 
                         {/* Xóa */}
                         {onDelete && (

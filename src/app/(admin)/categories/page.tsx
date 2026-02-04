@@ -26,6 +26,7 @@ import { ApiResponse, Category, StatusCommon } from "@/types";
 import { HomeIcon, Plus, Trash2, X, Eye, CheckCircle, XCircle, Layers, Edit, ChevronDown, ChevronRight, MoreVertical, Download, Upload, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useDebounce } from "@/hooks/useDebounce";
 import { generateSlug } from "@/lib/utils";
+import { MetricCard } from "@/components/dashboard/MetricCard";
 
 // Export categories to Excel
 const handleExportCategories = (categories: Category[]) => {
@@ -500,108 +501,48 @@ export default function CategoriesPage() {
       {/* Statistics Cards */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
         {/* Total Categories Card */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-blue-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-blue-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl -z-0" />
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-            ) : (
-            <>
-                <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Tổng danh mục</p>
-                    <p className="mt-3 text-3xl font-bold text-blue-600 dark:text-blue-400 transition-all duration-300 group-hover:scale-110">{stats?.totalCategories || 0}</p>
-                </div>
-                <div className="relative">
-                    <div className="absolute inset-0 bg-blue-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                    <div className="relative border-2 border-blue-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <HomeIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" />
-                    </div>
-                </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-blue-200 dark:border-blue-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">Tổng số danh mục</p>
-                </div>
-            </>
-            )}
-        </div>
+        <MetricCard
+          title="Tổng danh mục"
+          value={stats?.totalCategories || 0}
+          icon={<HomeIcon className="h-6 w-6" />}
+          iconBg="bg-blue-100"
+          loading={statsLoading}
+          footerText="Tổng số danh mục"
+          type="number"
+        />
 
         {/* Active Categories Card */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-green-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-green-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-3xl -z-0" />
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-            ) : (
-            <>
-                <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Danh mục hoạt động</p>
-                    <p className="mt-3 text-3xl font-bold text-green-600 dark:text-green-400 transition-all duration-300 group-hover:scale-110">{stats?.activeCategories || 0}</p>
-                </div>
-                <div className="relative">
-                    <div className="absolute inset-0 bg-green-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                    <div className="relative border-2 border-green-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <CheckCircle className="h-7 w-7 text-green-600 dark:text-green-400" />
-                    </div>
-                </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-green-200 dark:border-green-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">Danh mục đang hoạt động</p>
-                </div>
-            </>
-            )}
-        </div>
+        <MetricCard
+          title="Danh mục hoạt động"
+          value={stats?.activeCategories || 0}
+          icon={<CheckCircle className="h-6 w-6" />}
+          iconBg="bg-green-100"
+          loading={statsLoading}
+          footerText="Danh mục đang hoạt động"
+          type="number"
+        />
 
         {/* Inactive Categories Card */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-red-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-red-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-3xl -z-0" />
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-            ) : (
-            <>
-                <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Danh mục không hoạt động</p>
-                    <p className="mt-3 text-3xl font-bold text-red-600 dark:text-red-400 transition-all duration-300 group-hover:scale-110">{stats?.inactiveCategories || 0}</p>
-                </div>
-                <div className="relative">
-                    <div className="absolute inset-0 bg-red-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                    <div className="relative border-2 border-red-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <XCircle className="h-7 w-7 text-red-600 dark:text-red-400" />
-                    </div>
-                </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-red-200 dark:border-red-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">Danh mục tạm ngưng</p>
-                </div>
-            </>
-            )}
-        </div>
+        <MetricCard
+          title="Danh mục không hoạt động"
+          value={stats?.inactiveCategories || 0}
+          icon={<XCircle className="h-6 w-6" />}
+          iconBg="bg-red-100"
+          loading={statsLoading}
+          footerText="Danh mục tạm ngưng"
+          type="number"
+        />
 
         {/* Root Categories Card */}
-        <div className="group relative overflow-hidden rounded-xl border border-gray-200 bg-gradient-to-br from-white to-purple-50 p-6 shadow-sm transition-all duration-300 hover:shadow-xl hover:scale-[1.02] dark:border-gray-800 dark:from-gray-900 dark:to-purple-950">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -z-0" />
-            {statsLoading ? (
-            <div className="h-24 animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
-            ) : (
-            <>
-                <div className="flex items-center justify-between relative z-10">
-                <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-600 dark:text-gray-400">Danh mục gốc</p>
-                    <p className="mt-3 text-3xl font-bold text-purple-600 dark:text-purple-400 transition-all duration-300 group-hover:scale-110">{stats?.rootCategories || 0}</p>
-                </div>
-                <div className="relative">
-                    <div className="absolute inset-0 bg-purple-500 rounded-xl blur-md opacity-20 group-hover:opacity-40 transition-opacity" />
-                    <div className="relative border-2 border-purple-500 rounded-xl p-3 bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm transition-all duration-300 group-hover:scale-110 group-hover:rotate-6">
-                    <Layers className="h-7 w-7 text-purple-600 dark:text-purple-400" />
-                    </div>
-                </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-purple-200 dark:border-purple-900">
-                <p className="text-xs text-gray-500 dark:text-gray-500">Danh mục gốc trong hệ thống</p>
-                </div>
-            </>
-            )}
-        </div>
+        <MetricCard
+          title="Danh mục gốc"
+          value={stats?.rootCategories || 0}
+          icon={<Layers className="h-6 w-6" />}
+          iconBg="bg-purple-100"
+          loading={statsLoading}
+          footerText="Danh mục gốc trong hệ thống"
+          type="number"
+        />
       </div>
 
       {/* Filters */}
@@ -787,13 +728,13 @@ export default function CategoriesPage() {
                     <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
                       <div className="relative flex items-center justify-end gap-1">
                         {/* Quick View Link */}
-                        <Link
-                          href={`/categories/${category.id}`}
+                        <button
+                          onClick={() => openViewModal(category)}
                           className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                           title="Xem chi tiết"
                         >
                           <Eye className="h-4 w-4" />
-                        </Link>
+                        </button>
 
                         {/* Dropdown Menu */}
                         <div className="relative">

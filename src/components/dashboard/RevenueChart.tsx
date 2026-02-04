@@ -17,10 +17,17 @@ interface RevenueChartProps {
 
 export function RevenueChart({ initialData, period = "month" }: RevenueChartProps) {
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodType>(period);
+
+  // Sync state with prop if it changes
+  React.useEffect(() => {
+    setSelectedPeriod(period);
+  }, [period]);
+
   const { data, isLoading } = useRevenueChart(selectedPeriod);
 
-  // Use initial data if provided (from dashboard/stats), otherwise use individual API
-  const chartData = initialData || data?.data;
+  // Use initial data only if the selected period matches the prop period
+  const rawChartData = (selectedPeriod === period && initialData) ? initialData : data?.data;
+  const chartData = Array.isArray(rawChartData) ? rawChartData : rawChartData?.data || [];
 
   // Prepare chart data with Revenue and Expenses
   const apexChartData: ApexOptions = React.useMemo(() => {
@@ -135,7 +142,7 @@ export function RevenueChart({ initialData, period = "month" }: RevenueChartProp
           </h3>
           {data && (
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-              Tổng doanh thu: {formatCurrency(data.total_revenue)} • {data.total_orders} đơn hàng
+              Tổng doanh thu: {formatCurrency((data as any).total_revenue)} • {(data as any).total_orders} đơn hàng
             </p>
           )}
         </div>
@@ -145,9 +152,9 @@ export function RevenueChart({ initialData, period = "month" }: RevenueChartProp
           {(["day", "week", "month", "year"] as PeriodType[]).map((p) => (
             <button
               key={p}
-              onClick={() => setPeriod(p)}
+              onClick={() => setSelectedPeriod(p)}
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                period === p
+                selectedPeriod === p
                   ? "bg-blue-600 text-white"
                   : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
               }`}

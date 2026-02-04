@@ -31,9 +31,21 @@ export default function Dashboard() {
   // Map UI period to API period
   const apiPeriod: "day" | "week" | "month" = selectedPeriod === "today" ? "day" : selectedPeriod === "custom" ? "day" : selectedPeriod;
   
+  // Determine footer text based on period
+  const footerText = React.useMemo(() => {
+    switch (selectedPeriod) {
+      case "today": return "Số liệu hôm nay";
+      case "week": return "Số liệu tuần này";
+      case "month": return "Số liệu tháng này";
+      case "custom": return "Giai đoạn tùy chỉnh";
+      default: return "Số liệu trong kỳ";
+    }
+  }, [selectedPeriod]);
+
   // Fetch tất cả dữ liệu dashboard trong một lệnh gọi được tối ưu hóa duy nhất.
-  const { data: statsResponse, isLoading } = useDashboardStats(apiPeriod, customDateRange);
+  const { data: statsResponse, isLoading } = useDashboardStats(apiPeriod, customDateRange, selectedWarehouse);
   const stats = statsResponse?.data as any;
+  console.log('stats', stats);
   const kpi = stats?.kpi;
   const charts = stats?.charts;
   const alerts = stats?.alerts;
@@ -83,6 +95,7 @@ export default function Dashboard() {
           icon={<DollarSign className="h-6 w-6 text-green-600 dark:text-green-400" />}
           iconBg="bg-green-100 dark:bg-green-900/30"
           loading={isLoading}
+          footerText={footerText}
         />
 
         <MetricCard
@@ -93,6 +106,7 @@ export default function Dashboard() {
           iconBg="bg-blue-100 dark:bg-blue-900/30"
           suffix="đơn"
           loading={isLoading}
+          footerText={footerText}
         />
 
         <MetricCard
@@ -102,6 +116,7 @@ export default function Dashboard() {
           icon={<BookOpen className="h-6 w-6 text-orange-600 dark:text-orange-400" />}
           iconBg="bg-orange-100 dark:bg-orange-900/30"
           loading={isLoading}
+          footerText={footerText}
         />
 
         <MetricCard
@@ -112,6 +127,7 @@ export default function Dashboard() {
           iconBg="bg-purple-100 dark:bg-purple-900/30"
           suffix="lệnh"
           loading={isLoading}
+          footerText={footerText}
         />
       </div>
 
@@ -131,11 +147,19 @@ export default function Dashboard() {
       {/* Alerts & Actions Section - 2 columns */}
       {alerts && <AlertsActionsSection initialLowStock={alerts.low_stock} initialOverdueDebts={alerts.overdue_debts} />}
 
-      {/* Tables Row - 2 columns */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        {recent?.orders && <RecentOrdersTable initialData={recent.orders} />}
-        {recent?.products && <TopProductsTable initialData={recent.products} />}
-      </div>
+      {/* Recent Orders - Full width */}
+      {recent?.orders && (
+        <div className="grid grid-cols-1">
+          <RecentOrdersTable initialData={recent.orders} />
+        </div>
+      )}
+
+      {/* Top Products - Full width */}
+      {recent?.products && (
+        <div className="grid grid-cols-1">
+          <TopProductsTable initialData={recent.products} />
+        </div>
+      )}
 
       {/* Low Stock Alert - Full width */}
       <div className="grid grid-cols-1">

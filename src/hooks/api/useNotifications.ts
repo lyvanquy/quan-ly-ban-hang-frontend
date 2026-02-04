@@ -1,8 +1,3 @@
-/**
- * Notifications API Hooks
- * React Query hooks for notifications management
- */
-
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-hot-toast";
 import api from "@/lib/axios";
@@ -18,7 +13,6 @@ import type {
 //----------------------------------------------
 // Query Keys
 //----------------------------------------------
-
 export const notificationKeys = {
   all: ["notifications"] as const,
   lists: () => [...notificationKeys.all, "list"] as const,
@@ -33,10 +27,7 @@ export const notificationKeys = {
 //----------------------------------------------
 // Query Hooks
 //----------------------------------------------
-
-/**
- * Get all notifications with filters
- */
+// Get all notifications with filters
 export function useNotifications(filters?: NotificationFilters) {
   return useQuery({
     queryKey: notificationKeys.list(filters),
@@ -50,9 +41,7 @@ export function useNotifications(filters?: NotificationFilters) {
   });
 }
 
-/**
- * Get unread notifications
- */
+// Get unread notifications
 export function useUnreadNotifications() {
   return useQuery({
     queryKey: notificationKeys.unread(),
@@ -60,15 +49,13 @@ export function useUnreadNotifications() {
       const response = await api.get<
         ApiResponse<PaginatedResponse<Notification>>
       >("/notifications/unread");
-      return response.data;
+      return response;
     },
     refetchInterval: 30000, // Refetch every 30 seconds
   });
 }
 
-/**
- * Get unread count
- */
+// Get unread count
 export function useUnreadCount() {
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
@@ -82,9 +69,7 @@ export function useUnreadCount() {
   });
 }
 
-/**
- * Get notification by ID
- */
+// Get notification by ID
 export function useNotificationDetail(id: string | number) {
   return useQuery({
     queryKey: notificationKeys.detail(id),
@@ -101,10 +86,7 @@ export function useNotificationDetail(id: string | number) {
 //----------------------------------------------
 // Mutation Hooks
 //----------------------------------------------
-
-/**
- * Create notification (admin only)
- */
+// Create notification (admin only)
 export function useCreateNotification() {
   const queryClient = useQueryClient();
 
@@ -128,9 +110,7 @@ export function useCreateNotification() {
   });
 }
 
-/**
- * Broadcast notification to multiple users or role (admin only)
- */
+// Broadcast notification to multiple users or role (admin only)
 export function useBroadcastNotification() {
   const queryClient = useQueryClient();
 
@@ -155,9 +135,7 @@ export function useBroadcastNotification() {
   });
 }
 
-/**
- * Mark notification as read
- */
+// Mark notification as read
 export function useMarkAsRead() {
   const queryClient = useQueryClient();
 
@@ -185,9 +163,7 @@ export function useMarkAsRead() {
   });
 }
 
-/**
- * Mark all notifications as read
- */
+// Mark all notifications as read
 export function useMarkAllAsRead() {
   const queryClient = useQueryClient();
 
@@ -216,9 +192,7 @@ export function useMarkAllAsRead() {
   });
 }
 
-/**
- * Delete notification
- */
+// Delete notification
 export function useDeleteNotification() {
   const queryClient = useQueryClient();
 
@@ -245,9 +219,7 @@ export function useDeleteNotification() {
   });
 }
 
-/**
- * Delete all read notifications
- */
+// Delete all read notifications
 export function useDeleteAllRead() {
   const queryClient = useQueryClient();
 

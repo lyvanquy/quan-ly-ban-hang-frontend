@@ -6,8 +6,14 @@ import { useTopProducts } from "@/hooks/api";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
 import { TrendingUp, Award } from "lucide-react";
 
-export function TopProductsTable() {
-  const { data: products, isLoading } = useTopProducts(10);
+interface TopProductsTableProps {
+  initialData?: any[];
+}
+
+export function TopProductsTable({ initialData }: TopProductsTableProps) {
+  const { data: fetchedProducts, isLoading } = useTopProducts(10);
+  const rawProducts = initialData || fetchedProducts;
+  const products = Array.isArray(rawProducts) ? rawProducts : rawProducts?.data || [];
 
   return (
     <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">

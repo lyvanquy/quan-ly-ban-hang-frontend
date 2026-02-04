@@ -25,8 +25,14 @@ const ORDER_STATUS_COLORS = {
   cancelled: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
 };
 
-export function RecentOrdersTable() {
-  const { data: orders, isLoading } = useRecentOrders(10);
+interface RecentOrdersTableProps {
+  initialData?: any[];
+}
+
+export function RecentOrdersTable({ initialData }: RecentOrdersTableProps) {
+  const { data: fetchedOrders, isLoading } = useRecentOrders(10);
+  const rawOrders = initialData || fetchedOrders;
+  const orders = Array.isArray(rawOrders) ? rawOrders : rawOrders?.data || [];
 
   return (
     <div className="rounded-lg bg-white p-6 shadow-sm dark:bg-gray-800">
@@ -45,25 +51,25 @@ export function RecentOrdersTable() {
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full min-w-[800px]">
           <thead>
             <tr className="border-b border-gray-200 dark:border-gray-700">
-              <th className="pb-3 text-left text-sm font-medium text-gray-600 dark:text-gray-400">
+              <th className="whitespace-nowrap pb-3 text-left text-sm font-medium text-gray-600 dark:text-gray-400">
                 Mã đơn
               </th>
               <th className="pb-3 text-left text-sm font-medium text-gray-600 dark:text-gray-400">
                 Khách hàng
               </th>
-              <th className="pb-3 text-left text-sm font-medium text-gray-600 dark:text-gray-400">
+              <th className="whitespace-nowrap pb-3 text-left text-sm font-medium text-gray-600 dark:text-gray-400">
                 Ngày đặt
               </th>
-              <th className="pb-3 text-right text-sm font-medium text-gray-600 dark:text-gray-400">
+              <th className="whitespace-nowrap pb-3 text-right text-sm font-medium text-gray-600 dark:text-gray-400">
                 Tổng tiền
               </th>
-              <th className="pb-3 text-center text-sm font-medium text-gray-600 dark:text-gray-400">
+              <th className="whitespace-nowrap pb-3 text-center text-sm font-medium text-gray-600 dark:text-gray-400">
                 Thanh toán
               </th>
-              <th className="pb-3 text-center text-sm font-medium text-gray-600 dark:text-gray-400">
+              <th className="whitespace-nowrap pb-3 text-center text-sm font-medium text-gray-600 dark:text-gray-400">
                 Trạng thái
               </th>
             </tr>
@@ -99,7 +105,7 @@ export function RecentOrdersTable() {
                   key={order.id}
                   className="border-b border-gray-100 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
                 >
-                   <td className="py-3">
+                   <td className="whitespace-nowrap py-3">
                      <Link
                        href={`/sales/orders/${order.id}`}
                        className="font-medium text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
@@ -107,33 +113,33 @@ export function RecentOrdersTable() {
                        {order.orderCode}
                      </Link>
                    </td>
-                   <td className="py-3 text-gray-900 dark:text-white">
-                     {order.customer.customerName}
+                   <td className="min-w-[150px] py-3 text-gray-900 dark:text-white">
+                     <div className="truncate font-medium">{order.customer.customerName}</div>
                    </td>
-                   <td className="py-3 text-gray-600 dark:text-gray-400">
+                   <td className="whitespace-nowrap py-3 text-gray-600 dark:text-gray-400">
                      {formatDate(order.orderDate)}
                    </td>
-                   <td className="py-3 text-right font-medium text-gray-900 dark:text-white">
+                   <td className="whitespace-nowrap py-3 text-right font-medium text-gray-900 dark:text-white">
                      {formatCurrency(order.totalAmount)}
                    </td>
-                   <td className="py-3 text-center">
+                   <td className="whitespace-nowrap py-3 text-center">
                      <span
                        className={cn(
                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
-                         PAYMENT_STATUS_COLORS[order.paymentStatus]
+                         PAYMENT_STATUS_COLORS[order.paymentStatus as keyof typeof PAYMENT_STATUS_COLORS] || PAYMENT_STATUS_COLORS.unpaid
                        )}
                      >
-                       {PAYMENT_STATUS_LABELS[order.paymentStatus]}
+                       {PAYMENT_STATUS_LABELS[order.paymentStatus as keyof typeof PAYMENT_STATUS_COLORS] || order.paymentStatus}
                      </span>
                    </td>
-                   <td className="py-3 text-center">
+                   <td className="whitespace-nowrap py-3 text-center">
                      <span
                        className={cn(
                          "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
-                         ORDER_STATUS_COLORS[order.orderStatus]
+                         ORDER_STATUS_COLORS[order.orderStatus as keyof typeof ORDER_STATUS_COLORS] || ORDER_STATUS_COLORS.pending
                        )}
                      >
-                       {ORDER_STATUS_LABELS[order.orderStatus]}
+                       {ORDER_STATUS_LABELS[order.orderStatus as keyof typeof ORDER_STATUS_LABELS] || order.orderStatus}
                      </span>
                    </td>
                 </tr>

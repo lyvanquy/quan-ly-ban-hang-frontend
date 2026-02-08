@@ -18,6 +18,9 @@ import Pagination from "@/components/tables/Pagination";
 import { handleExportExcelUsers } from "@/lib/excel";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import { ClassicCard } from "@/components/ui/card/StatCards";
+import { UserDialog } from "./(components)/UserDialog";
+import { ViewUserDialog } from "./(components)/ViewUserDialog";
+import { UserExportPreviewDialog } from "./(components)/UserExportPreviewDialog";
 
 export default function UsersPage() {
   // Pagination & Filters
@@ -51,6 +54,10 @@ export default function UsersPage() {
   const [editProfileUserName, setEditProfileUserName] = useState("");
   const [editProfileNewStatus, setEditProfileNewStatus] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<number | null>(null);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [viewUserId, setViewUserId] = useState<number | null>(null);
+  const [showExportPreview, setShowExportPreview] = useState(false);
 
   const { data: warehousesResponseWrapper } = useWarehouses();
   const warehouses = warehousesResponseWrapper?.data as unknown as Warehouse[] || [];
@@ -283,7 +290,7 @@ export default function UsersPage() {
           <Button
             variant="outline"
             size="smm"
-            onClick={() => handleExportExcelUsers(users)}
+            onClick={() => setShowExportPreview(true)}
             disabled={users.length === 0}
           >
             <Download className="mr-2 h-5 w-5" />
@@ -291,12 +298,17 @@ export default function UsersPage() {
           </Button>
 
           <Can permission="create_user">
-            <Link href="/users/create">
-              <Button variant="primary" size="smm">
-                <Plus className="mr-2 h-5 w-5" />
-                Thêm nhân viên
-              </Button>
-            </Link>
+            <Button 
+              variant="primary" 
+              size="smm"
+              onClick={() => {
+                setSelectedUser(null);
+                setIsDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-2 h-5 w-5" />
+              Thêm nhân viên
+            </Button>
           </Can>
         </div>
       </div>
@@ -637,12 +649,12 @@ export default function UsersPage() {
                         <div className="text-sm font-medium text-gray-900 dark:text-white">
                           {user.employeeCode}
                         </div>
-                        <Link
-                          href={`/users/${user.id}`}
-                          className="text-sm font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                        <span
+                          className="cursor-pointer text-sm font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                          onClick={() => setViewUserId(user.id)}
                         >
                           {user.fullName}
-                        </Link>
+                        </span>
                         <div className="text-xs text-gray-500 dark:text-gray-400">
                           {getGenderLabel(user.gender)}
                           {user.dateOfBirth && ` • ${new Date(user.dateOfBirth).toLocaleDateString('vi-VN')}`}
@@ -708,13 +720,14 @@ export default function UsersPage() {
                   </td>
                   <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
                     <div className="flex items-center justify-end gap-2">
-                      <Link
-                        href={`/users/${user.id}`}
+                      <button
+                        onClick={() => setViewUserId(user.id)}
                         className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                         title="Xem"
+                        type="button"
                       >
                         <Eye className="h-4 w-4" />
-                      </Link>
+                      </button>
 
                       {/* Dropdown Menu */}
                       <div className="relative z-50">
@@ -734,9 +747,11 @@ export default function UsersPage() {
                           {/* Edit */}
                           <Can permission="update_user">
                             <DropdownItem
-                              tag="a"
-                              href={`/users/${user.id}/edit`}
-                              onItemClick={() => setOpenDropdown(null)}
+                              onItemClick={() => {
+                                setSelectedUser(user);
+                                setIsDialogOpen(true);
+                                setOpenDropdown(null);
+                              }}
                               className="dark:hover:bg-gray-700 dark:text-gray-300"
                             >
                               <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
@@ -766,7 +781,7 @@ export default function UsersPage() {
                           <Can permission="update_user">
                             <DropdownItem
                               onItemClick={() => {
-                                handleToggleEditProfile(user.id, user.fullName, user.canEditProfile);
+                                handleToggleEditProfile(user.id, user.fullName, !!user.canEditProfile);
                                 setOpenDropdown(null);
                               }}
                               className="dark:hover:bg-gray-700 dark:text-gray-300"
@@ -1054,6 +1069,30 @@ export default function UsersPage() {
         cancelText="Hủy"
         variant="danger"
         isLoading={deleteUser.isPending}
+      />
+      <UserDialog
+        isOpen={isDialogOpen}
+        onClose={() => setIsDialogOpen(false)}
+        user={selectedUser}
+      />
+      <ViewUserDialog
+        isOpen={!!viewUserId}
+        onClose={() => setViewUserId(null)}
+        userId={viewUserId}
+        onEdit={(user) => {
+          setViewUserId(null);
+          setSelectedUser(user);
+          setIsDialogOpen(true);
+        }}
+      />
+      <UserExportPreviewDialog
+        isOpen={showExportPreview}
+        onClose={() => setShowExportPreview(false)}
+        users={users}
+        onConfirm={() => {
+          handleExportExcelUsers(users);
+          setShowExportPreview(false);
+        }}
       />
     </div>
   );

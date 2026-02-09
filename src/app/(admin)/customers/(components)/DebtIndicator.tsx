@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import { AlertTriangle, TrendingUp } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
@@ -17,7 +19,15 @@ export function DebtIndicator({
   showWarning = true,
   size = "md",
 }: DebtIndicatorProps) {
-  const percentage = creditLimit > 0 ? (currentDebt / creditLimit) * 100 : 0;
+  // SỬA: Xử lý logic khi hạn mức = 0
+  let percentage = 0;
+  if (creditLimit > 0) {
+    percentage = (currentDebt / creditLimit) * 100;
+  } else if (currentDebt > 0) {
+    // Nếu hạn mức 0 mà có nợ -> coi như 100% (Vượt mức)
+    percentage = 100; 
+  }
+
   const availableCredit = Math.max(0, creditLimit - currentDebt);
 
   // Determine color based on percentage
@@ -68,7 +78,7 @@ export function DebtIndicator({
       {/* Details */}
       <div className="flex items-center justify-between text-xs">
         <span className="text-gray-600 dark:text-gray-400">
-          {percentage.toFixed(1)}% đã sử dụng
+          {creditLimit > 0 ? `${percentage.toFixed(1)}% đã sử dụng` : (currentDebt > 0 ? "Vượt quá hạn mức" : "0% đã sử dụng")}
         </span>
         <span className="font-medium text-gray-900 dark:text-white">
           Còn: {formatCurrency(availableCredit)}

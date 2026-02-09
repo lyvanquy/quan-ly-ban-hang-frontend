@@ -11,7 +11,7 @@ import {
   CUSTOMER_STATUS_COLORS,
   CUSTOMER_STATUS_LABELS,
 } from "@/lib/constants";
-import { Eye, Trash2, User, MoreVertical, Phone, Mail, Users, ShoppingCart, Wallet, Edit } from "lucide-react";
+import { Eye, Trash2, MoreVertical, Phone, Mail, Users, Edit } from "lucide-react";
 import { Can } from "@/components/auth";
 import Badge, { BadgeColor } from "@/components/ui/badge/Badge";
 import Button from "@/components/ui/button/Button";
@@ -30,12 +30,14 @@ interface CustomerTableProps {
   customers: Customer[];
   isLoading?: boolean;
   onDelete?: (id: number, customerName: string) => void;
+  onEdit?: (customer: Customer) => void; // <--- THÊM MỚI: Prop để nhận hàm mở Dialog
 }
 
 export default function CustomerTable({
   customers,
   isLoading = false,
   onDelete,
+  onEdit, // <--- THÊM MỚI
 }: CustomerTableProps) {
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
 
@@ -130,12 +132,12 @@ export default function CustomerTable({
                   </Badge>
                 </TableCell>
                 <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
-                   <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1">
                       <span className="font-semibold text-orange-600 dark:text-orange-400">
                         {customer.rewardPoints || 0}
                       </span>
                       <span className="text-xs text-gray-500">điểm</span>
-                   </div>
+                    </div>
                 </TableCell>
                 <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 font-mono">
                     {customer.rewardCode ? (
@@ -240,50 +242,23 @@ export default function CustomerTable({
                         onClose={() => setOpenDropdownId(null)}
                         className="w-56 border border-2"
                       >
-                        {/* Tạo đơn hàng */}
-                        {/* <Can permission="create_sales_order">
-                          <DropdownItem
-                            tag="a"
-                            href={`/sales-orders/create?customerId=${customer.id}`}
-                            onItemClick={() => setOpenDropdownId(null)}
-                            className="text-green-600! hover:bg-green-50! dark:text-green-400! dark:hover:bg-green-900/20!"
-                          >
-                            <div className="flex items-center gap-2">
-                              <ShoppingCart className="h-4 w-4" />
-                              <span>Tạo đơn hàng</span>
-                            </div>
-                          </DropdownItem>
-                        </Can> */}
-
-                        {/* Thu nợ */}
-                        {/* <Can permission="create_payment_receipt">
-                          <DropdownItem
-                            tag="a"
-                            href={`/finance/receipts/create?customerId=${customer.id}`}
-                            onItemClick={() => setOpenDropdownId(null)}
-                            className="text-amber-600! hover:bg-amber-50! dark:text-amber-400! dark:hover:bg-amber-900/20!"
-                          >
-                            <div className="flex items-center gap-2">
-                              <Wallet className="h-4 w-4" />
-                              <span>Thu nợ</span>
-                            </div>
-                          </DropdownItem>
-                        </Can> */}
-
-                        {/* Chỉnh sửa */}
-                        <Can permission="update_customer">
-                          <DropdownItem
-                            tag="a"
-                            href={`/customers/${customer.id}/edit`}
-                            onItemClick={() => setOpenDropdownId(null)}
-                            className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
-                          >
-                            <div className="flex items-center gap-2">
-                              <Edit className="h-4 w-4" />
-                              <span>Chỉnh sửa</span>
-                            </div>
-                          </DropdownItem>
-                        </Can>
+                        {/* Chỉnh sửa - SỬ DỤNG PROP onEdit */}
+                        {onEdit && (
+                          <Can permission="update_customer">
+                            <DropdownItem
+                              onClick={() => {
+                                onEdit(customer);
+                                setOpenDropdownId(null);
+                              }}
+                              className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
+                            >
+                              <div className="flex items-center gap-2">
+                                <Edit className="h-4 w-4" />
+                                <span>Chỉnh sửa</span>
+                              </div>
+                            </DropdownItem>
+                          </Can>
+                        )}
 
                         <Divider orientation="horizontal" />
 

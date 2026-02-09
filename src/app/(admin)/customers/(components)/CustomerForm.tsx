@@ -14,7 +14,7 @@ import {
   type CreateCustomerInput,
   type UpdateCustomerInput,
 } from "@/lib/validations";
-import { Customer, CustomerType } from "@/types";
+import { Customer } from "@/types";
 import Button from "@/components/ui/button/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { FormDatePicker } from "@/components/form/FormDatePicker";
@@ -46,49 +46,71 @@ export default function CustomerForm({
   onCancel,
   isLoading = false,
 }: CustomerFormProps) {
-  // Form
+  // Form Setup
   const {
     register,
     control,
     handleSubmit,
     watch,
     setValue,
+    reset,
     formState: { errors },
-  } = useForm({
+  } = useForm<CreateCustomerInput | UpdateCustomerInput>({
     resolver: zodResolver(isEdit ? updateCustomerSchema : createCustomerSchema),
-    defaultValues: isEdit && customer
-      ? {
-          customerCode: customer.customerCode,
-          customerName: customer.customerName,
-          customerType: customer.customerType,
-          classification: customer.classification,
-          gender: customer.gender,
-          contactPerson: customer.contactPerson || "",
-          phone: customer.phone,
-          email: customer.email || "",
-          address: customer.address || "",
-          province: customer.province || "",
-          district: customer.district || "",
-          taxCode: customer.taxCode || "",
-          cccd: customer.cccd || "",
-          issuedAt: customer.issuedAt
-            ? new Date(customer.issuedAt).toISOString().split("T")[0]
-            : "",
-          issuedBy: customer.issuedBy || "",
-          creditLimit: customer.creditLimit,
-          rewardPoints: customer.rewardPoints || 0,
-          rewardCode: customer.rewardCode || "",
-          notes: customer.notes || "",
-          status: customer.status,
-        }
-      : {
-          customerType: "individual",
-          classification: "retail",
-          creditLimit: 0,
-          rewardPoints: 0,
-          status: "active",
-        },
+    defaultValues: {
+      customerType: "individual",
+      classification: "retail",
+      creditLimit: 0,
+      rewardPoints: 0,
+      status: "active",
+      gender: "male",
+    },
   });
+
+  // Reset form data when customer prop changes (Important for Dialog reuse)
+  useEffect(() => {
+    if (isEdit && customer) {
+      reset({
+        customerCode: customer.customerCode,
+        customerName: customer.customerName,
+        customerType: customer.customerType,
+        classification: customer.classification,
+        gender: customer.gender || "male",
+        contactPerson: customer.contactPerson || "",
+        phone: customer.phone || "",
+        email: customer.email || "",
+        address: customer.address || "",
+        province: customer.province || "",
+        district: customer.district || "",
+        taxCode: customer.taxCode || "",
+        cccd: customer.cccd || "",
+        issuedAt: customer.issuedAt
+          ? new Date(customer.issuedAt).toISOString().split("T")[0]
+          : undefined,
+        issuedBy: customer.issuedBy || "",
+        creditLimit: customer.creditLimit || 0,
+        rewardPoints: customer.rewardPoints || 0,
+        rewardCode: customer.rewardCode || "",
+        notes: customer.notes || "",
+        status: customer.status || "active",
+      });
+    } else if (!isEdit) {
+      // Reset to defaults for Create mode
+      reset({
+        customerType: "individual",
+        classification: "retail",
+        creditLimit: 0,
+        rewardPoints: 0,
+        status: "active",
+        gender: "male",
+        customerCode: "",
+        customerName: "",
+        phone: "",
+        email: "",
+        // ... clear other fields explicitly if needed
+      });
+    }
+  }, [customer, isEdit, reset]);
 
   const watchCustomerType = watch("customerType");
   const watchProvince = watch("province");
@@ -111,8 +133,8 @@ export default function CustomerForm({
               type="text"
               {...register("customerCode")}
               placeholder="VD: KH001"
-              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-              disabled={isEdit}
+              className="w-full rounded-md border border-gray-300 px-3 py-2 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white disabled:bg-gray-100 dark:disabled:bg-gray-800"
+              disabled={isEdit} // Mã KH thường không cho sửa
             />
             {errors.customerCode && (
               <p className="mt-1 text-sm text-red-600">{errors.customerCode.message}</p>
@@ -179,8 +201,6 @@ export default function CustomerForm({
               <p className="mt-1 text-sm text-red-600">{errors.classification.message}</p>
             )}
           </div>
-
-          
 
           {/* Gender - Only for Individual */}
           {watchCustomerType === "individual" && (

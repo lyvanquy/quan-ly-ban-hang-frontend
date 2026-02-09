@@ -5,7 +5,6 @@ import { useCustomers, useDeleteCustomer, useCreateCustomer } from "@/hooks/api"
 import { Can } from "@/components/auth";
 import Button from "@/components/ui/button/Button";
 import SearchableSelect from "@/components/ui/SearchableSelect";
-import CustomerTable from "@/components/customers/CustomerTable";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
 import ExcelPreviewDialog from "@/components/ui/modal/ExcelPreviewDialog";
 import { GradientCard, FinancialCard, ProgressCard, MiniListCard } from "@/components/ui/card/StatCards";
@@ -18,6 +17,10 @@ import { useRouter } from "next/navigation";
 import { useDebounce } from "@/hooks";
 import Pagination from "@/components/tables/Pagination";
 import * as XLSX from "xlsx";
+
+// --- IMPORTS MỚI TỪ FOLDER (components) ---
+import CustomerTable from "./(components)/CustomerTable";
+import { CustomerDialog } from "./(components)/CustomerDialog";
 
 export default function CustomersPage() {
   const router = useRouter();
@@ -34,6 +37,10 @@ export default function CustomersPage() {
   const [provinceFilter, setProvinceFilter] = useState<string>("all");
   const [debtStatusFilter, setdebtStatusFilter] = useState<DebtStatus | "all">("all");
   const [creditLimitFilterActive, setCreditLimitFilterActive] = useState(false);
+
+  // --- STATE CHO DIALOG (Create/Edit) ---
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
 
   // Delete dialog state
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -54,9 +61,8 @@ export default function CustomersPage() {
     ...(provinceFilter !== "all" && { province: provinceFilter }),
     ...(debtStatusFilter !== "all" && { debtStatus: debtStatusFilter }),
   });
+  
   const response = data as unknown as ApiResponse<Customer[]> & { cards: CustomerCard };
-  console.log(response);
-
   const customers = response?.data || [];
   const paginationMeta = response?.meta;
   const cards = response?.cards;
@@ -72,6 +78,18 @@ export default function CustomersPage() {
     setPage(newPage);
   }
 
+  // --- HANDLERS CHO DIALOG ---
+  const handleOpenCreate = () => {
+    setSelectedCustomer(null); // Null = Mode tạo mới
+    setIsDialogOpen(true);
+  };
+
+  const handleOpenEdit = (customer: Customer) => {
+    setSelectedCustomer(customer); // Có data = Mode chỉnh sửa
+    setIsDialogOpen(true);
+  };
+
+  // --- HANDLERS DELETE ---
   const openDeleteDialog = (customer: Customer) => {
     setDeletingCustomer(customer);
     setIsDeleteDialogOpen(true);
@@ -82,15 +100,16 @@ export default function CustomersPage() {
     setDeletingCustomer(null);
   };
 
-  // Handle Delete
   const handleConfirmDelete = async () => {
     if (!deletingCustomer) return;
 
     try {
       await deleteCustomer.mutateAsync(deletingCustomer.id);
+      toast.success("Xóa khách hàng thành công");
       closeDeleteDialog();
-    } finally {
-      closeDeleteDialog();
+    } catch (error) {
+      console.error(error);
+      // Toast lỗi đã được handle trong hook useDeleteCustomer nếu có
     }
   };
 
@@ -209,6 +228,7 @@ export default function CustomersPage() {
           const duplicates: Array<{ row: number; customerCode: string }> = [];
           const processedCodes = new Set<string>();
 
+          // ... (Giữ nguyên logic mapping cột như cũ của bạn) ...
           const columnMapping: Record<string, string[]> = {
             customerCode: ["Mã KH", "customerCode", "Code"],
             customerName: ["Tên KH", "customerName", "Customer Name"],
@@ -238,7 +258,6 @@ export default function CustomersPage() {
             const customerCode = getColumnValue(row, columnMapping.customerCode);
             const customerName = getColumnValue(row, columnMapping.customerName);
 
-            // Validate required fields
             if (!customerCode || !customerCode.toString().trim()) {
               errors.push({
                 row: rowNumber,
@@ -267,6 +286,7 @@ export default function CustomersPage() {
               return;
             }
 
+            // ... (Logic parse values giống cũ) ...
             let customerType: "individual" | "company" = "individual";
             const typeVal = getColumnValue(row, columnMapping.customerType);
             if (typeVal && typeVal.toString().includes("Công ty")) {
@@ -427,11 +447,11 @@ export default function CustomersPage() {
               Xuất Excel
             </Button>
 
-            {/* Add Customer */}
+            {/* Add Customer - SỬ DỤNG DIALOG */}
             <Button 
               variant="primary"
               size="ssmm"
-              onClick={() => router.push('/customers/create')}  
+              onClick={handleOpenCreate} 
             >
               <Plus className="mr-2 h-5 w-5" />
               Thêm khách hàng
@@ -454,7 +474,6 @@ export default function CustomersPage() {
           </>
         ) : (
           <>
-            {/* Card 1: Total Customers - GRADIENT CARD */}
             <GradientCard
               title="Tổng khách hàng"
               value={cards?.total || 0}
@@ -466,7 +485,6 @@ export default function CustomersPage() {
               }
             />
 
-            {/* Card 2: Total Debt - FINANCIAL CARD */}
             <FinancialCard
               title="Tổng công nợ"
               value={formatCurrency(cards?.totalDebt || 0)}
@@ -479,7 +497,6 @@ export default function CustomersPage() {
               }}
             />
 
-            {/* Card 3: Over Credit Limit - PROGRESS CARD */}
             <ProgressCard
               title="Vượt hạn mức"
               value={cards?.overLimit || 0}
@@ -491,7 +508,6 @@ export default function CustomersPage() {
               }
             />
 
-            {/* Card 4: Customer Segmentation - MINI LIST CARD */}
             <MiniListCard
               title="Phân loại khách hàng"
               items={[
@@ -763,6 +779,7 @@ export default function CustomersPage() {
             openDeleteDialog(customer);
           }
         }}
+        onEdit={handleOpenEdit} // Pass the edit handler to the table
       />
 
       {/* Pagination */}
@@ -792,6 +809,13 @@ export default function CustomersPage() {
           )}
         </div>
       )}
+
+    {/* CUSTOMER DIALOG (Create/Edit) */}
+    <CustomerDialog
+      isOpen={isDialogOpen}
+      onClose={() => setIsDialogOpen(false)}
+      customer={selectedCustomer}
+    />
 
     {/* Delete Confirmation Dialog */}
     <ConfirmDialog

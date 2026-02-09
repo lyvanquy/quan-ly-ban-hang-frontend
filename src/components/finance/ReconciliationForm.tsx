@@ -149,9 +149,11 @@ interface Props {
   onCancel: () => void;
   loading: boolean;
   mode?: 'SNAP' | 'FULL'; 
+  hideFooter?: boolean;
+  formId?: string;
 }
 
-export default function ReconciliationForm({ onSubmit, onCancel, loading, mode = 'SNAP' }: Props) {
+export default function ReconciliationForm({ onSubmit, onCancel, loading, mode = 'SNAP', hideFooter = false, formId }: Props) {
   const [entityType, setEntityType] = useState<"customer" | "supplier">("customer");
 
   const { data: customersData } = useCustomers({ status: "active", limit: 100 } as any);
@@ -233,7 +235,7 @@ export default function ReconciliationForm({ onSubmit, onCancel, loading, mode =
     : "Hệ thống sẽ quét lại toàn bộ lịch sử giao dịch từ quá khứ (Process nặng).";
 
   return (
-    <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-5">
+    <form id={formId} onSubmit={handleSubmit(onFormSubmit)} className="space-y-5">
       
       {/* 1. Entity Type Selection */}
       <div>
@@ -358,23 +360,25 @@ export default function ReconciliationForm({ onSubmit, onCancel, loading, mode =
       </div>
 
       {/* 7. Buttons */}
-      <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
-        <Button 
-          type="button" 
-          variant="outline" 
-          onClick={onCancel} 
-          disabled={loading}
-        >
-          Hủy bỏ
-        </Button>
-        <Button 
-          type="submit" 
-          isLoading={loading}
-          className={`${submitColor} text-white shadow-sm transition-colors`}
-        >
-          {submitLabel}
-        </Button>
-      </div>
+      {!hideFooter && (
+        <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700">
+          <Button 
+            type="button" 
+            variant="outline" 
+            onClick={onCancel} 
+            disabled={loading}
+          >
+            Hủy bỏ
+          </Button>
+          <Button 
+            type="submit" 
+            isLoading={loading}
+            className={`${submitColor} text-white shadow-sm transition-colors`}
+          >
+            {submitLabel}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

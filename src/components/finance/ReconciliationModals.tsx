@@ -9,14 +9,14 @@ import {
 } from "@/hooks/api/useDebtReconciliation";
 import { Modal } from "@/components/ui/modal"; 
 import ReconciliationForm from "./ReconciliationForm"; 
-import { Mail, Info } from "lucide-react";
+import { Mail, Info, RefreshCw } from "lucide-react";
 import Button from "@/components/ui/button/Button";
 import { useForm } from "react-hook-form";
 import { DebtType } from "@/types/debt-reconciliation.types";
 
 const TABS = [
-  { id: 'SNAP', label: '⚡ Cập nhật nhanh công nợ trong kỳ' },
-  { id: 'FULL', label: '🛠️ Cập nhật và tính lại toàn bộ công nợ' }
+  { id: 'SNAP', label: '⚡ Cập nhật nhanh' },
+  { id: 'FULL', label: '🛠️ Tính lại toàn bộ' }
 ];
 
 // ✅ Nhận props từ cha để điều khiển Modal Create
@@ -26,12 +26,14 @@ interface ModalsProps {
 }
 
 export default function DebtReconciliationModals({ isCreateOpen, closeCreate }: ModalsProps) {
-  const store = useDebtReconciliationStore(); // Store vẫn dùng cho Email Modal (vì nút bấm nằm trong Table)
+  const store = useDebtReconciliationStore(); // Store vẫn dùng cho Email Modal
   const [activeTab, setActiveTab] = useState('SNAP');
 
   const syncSnapMutation = useSyncSnap();
   const syncFullMutation = useSyncFull();
   const emailMutation = useSendReconciliationEmail();
+
+  const loading = activeTab === 'SNAP' ? syncSnapMutation.isPending : syncFullMutation.isPending;
 
   // Hàm xử lý Sync
   const handleSyncSubmit = async (data: any) => {
@@ -56,20 +58,26 @@ export default function DebtReconciliationModals({ isCreateOpen, closeCreate }: 
       <Modal
         isOpen={isCreateOpen}
         onClose={closeCreate}
-        className="max-w-xl p-0 overflow-hidden rounded-xl"
+        className="max-w-xl p-0 overflow-hidden rounded-xl flex flex-col max-h-[90vh]"
         showCloseButton={true}
       >
-        {/* Header */}
-        <div className="border-b border-gray-100 bg-gray-50/50 px-6 pt-4 pb-0 dark:border-gray-700 dark:bg-gray-800/50">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+        {/* Header - Match UserDialog */}
+        <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700 bg-white dark:bg-gray-800">
+          <h2 className="text-xl font-bold text-gray-900 dark:text-white">
             Cập nhật công nợ
-          </h3>
-          <div className="flex gap-6">
+          </h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {activeTab === 'SNAP' 
+              ? "Cập nhật nhanh số dư năm nay cho đối tác cụ thể" 
+              : "Quét lại toàn bộ lịch sử giao dịch để sửa lỗi sai lệch"}
+          </p>
+          
+          <div className="flex gap-6 mt-4">
              {TABS.map(tab => (
                <button
                  key={tab.id}
                  onClick={() => setActiveTab(tab.id)}
-                 className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                 className={`pb-2 text-sm font-medium border-b-2 transition-colors ${
                    activeTab === tab.id ? 'border-blue-600 text-blue-600' : 'border-transparent text-gray-500 hover:text-gray-700'
                  }`}
                >
@@ -79,8 +87,8 @@ export default function DebtReconciliationModals({ isCreateOpen, closeCreate }: 
           </div>
         </div>
 
-        {/* Body */}
-        <div className="p-6">
+        {/* Body - Match UserDialog */}
+        <div className="flex-1 overflow-y-auto p-6 bg-white dark:bg-gray-900">
           <div className={`mb-4 p-3 rounded text-sm flex gap-2 ${
              activeTab === 'SNAP' ? 'bg-blue-50 text-blue-700' : 'bg-orange-50 text-orange-700'
           }`}>
@@ -93,11 +101,34 @@ export default function DebtReconciliationModals({ isCreateOpen, closeCreate }: 
           </div>
 
           <ReconciliationForm
+            formId="sync-debt-form"
             mode={activeTab as 'SNAP' | 'FULL'}
             onCancel={closeCreate}
-            loading={activeTab === 'SNAP' ? syncSnapMutation.isPending : syncFullMutation.isPending}
+            loading={loading}
             onSubmit={handleSyncSubmit}
+            hideFooter={true}
           />
+        </div>
+
+        {/* Footer - Match UserDialog */}
+        <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700 bg-white dark:bg-gray-800">
+            <button
+              type="button"
+              onClick={closeCreate}
+              disabled={loading}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              form="sync-debt-form"
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {loading && <RefreshCw className="h-4 w-4 animate-spin" />}
+              {activeTab === 'SNAP' ? "Cập nhật ngay" : "Gửi lệnh sửa lỗi"}
+            </button>
         </div>
       </Modal>
 

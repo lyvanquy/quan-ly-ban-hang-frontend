@@ -25,9 +25,10 @@ import DebtReconciliationTable from "@/components/finance/ReconciliationTable";
 import DebtReconciliationModals from "@/components/finance/ReconciliationModals";
 import IntegrityWidget from "@/components/finance/IntegrityWidget";
 import { formatCurrency } from "@/lib/utils";
+import { ViewDebtReconciliationDialog } from "./(components)/ViewDebtReconciliationDialog";
 
 // Types & Utils
-import type { DebtListItem, DebtSummary, DebtReconciliationParams } from "@/types/debt-reconciliation.types";
+import type { DebtListItem, DebtSummary, DebtReconciliationParams, DebtType } from "@/types/debt-reconciliation.types";
 import { exportDebtToExcel } from "@/utils/list-debt-excel-export"; 
 
 export default function DebtReconciliationPage() {
@@ -57,6 +58,19 @@ export default function DebtReconciliationPage() {
     const [isMaintenanceModalOpen, setMaintenanceModalOpen] = useState(false);
     const [countdown, setCountdown] = useState(10);
     const [isCreateModalOpen, setCreateModalOpen] = useState(false);
+
+    // State cho View Dialog
+    const [viewData, setViewData] = useState<{ id: number | null, type: DebtType, year: number }>({
+        id: null,
+        type: 'customer',
+        year: new Date().getFullYear()
+    });
+    const [isViewOpen, setIsViewOpen] = useState(false);
+
+    const handleView = (id: number | string, type: DebtType, year: string) => {
+        setViewData({ id: Number(id), type, year: Number(year) });
+        setIsViewOpen(true);
+    };
 
     // --- 2. DATA FETCHING (LIST & STATS) ---
     const queryParams = useMemo(() => ({
@@ -362,11 +376,19 @@ export default function DebtReconciliationPage() {
                 </div>
             </div>
 
-            <DebtReconciliationTable data={tableData} isLoading={isLoadingList} />
+            <DebtReconciliationTable data={tableData} isLoading={isLoadingList} onView={handleView} />
 
             <DebtReconciliationModals
                 isCreateOpen={isCreateModalOpen}
                 closeCreate={() => setCreateModalOpen(false)}
+            />
+
+            <ViewDebtReconciliationDialog
+                isOpen={isViewOpen}
+                onClose={() => setIsViewOpen(false)}
+                id={viewData.id}
+                type={viewData.type}
+                year={viewData.year}
             />
 
             <Modal isOpen={isMaintenanceModalOpen} onClose={() => setMaintenanceModalOpen(false)} className="max-w-md p-0 rounded-xl" showCloseButton={true}>

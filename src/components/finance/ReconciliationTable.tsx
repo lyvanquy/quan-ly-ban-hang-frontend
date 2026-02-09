@@ -2,7 +2,7 @@
 
 import React from "react";
 import { format } from "date-fns";
-import { Mail, User, ArrowRight, MapPin } from "lucide-react";
+import { Mail, User, ArrowRight, MapPin, Eye } from "lucide-react";
 import Link from "next/link";
 import { useDebtReconciliationStore } from "@/stores/debtReconciliationStore";
 import type { DebtListItem } from "@/types/debt-reconciliation.types";
@@ -19,9 +19,10 @@ import {
 interface Props {
   data: DebtListItem[];
   isLoading: boolean;
+  onView: (id: number | string, type: DebtType, year: string) => void;
 }
 
-export default function DebtReconciliationTable({ data, isLoading }: Props) {
+export default function DebtReconciliationTable({ data, isLoading, onView }: Props) {
   const { openEmailModal } = useDebtReconciliationStore();
 
   // 1. Loading State
@@ -230,26 +231,27 @@ export default function DebtReconciliationTable({ data, isLoading }: Props) {
                   </TableCell>
 
                   {/* Thao tác */}
-                  <TableCell className="px-4 py-3 text-center align-top">
-                    <div className="flex justify-center items-center gap-2">
+                  <TableCell className="px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-2">
                       <button
-                        onClick={() => {
-                          // Truyền object chứa id và type
-                          // openEmailModal({ id: objId, type: type, name: name, email: '' });
-                        }}
-                        className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                        title="Gửi Email Đối chiếu"
+                        onClick={() => onView(objId, type, periodName)}
+                        className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                        title="Xem chi tiết"
                       >
-                        <Mail className="h-4 w-4" />
+                        <Eye className="h-4 w-4" />
                       </button>
 
-                      <Link
-                        href={detailLink}
-                        className="group/link inline-flex items-center gap-1 rounded border border-gray-200 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition-all shadow-sm dark:border-gray-600 dark:text-gray-300 dark:hover:bg-indigo-900/30"
-                      >
-                        <span>Xem</span>
-                        <ArrowRight className="h-3 w-3 transition-transform group-hover/link:translate-x-0.5" />
-                      </Link>
+                      <div className="relative">
+                        <button
+                          onClick={() => {
+                            // openEmailModal({ id: objId, type: type, name: name, email: '' });
+                          }}
+                          className="rounded p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                          title="Gửi Email Đối chiếu"
+                        >
+                          <Mail className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   </TableCell>
 

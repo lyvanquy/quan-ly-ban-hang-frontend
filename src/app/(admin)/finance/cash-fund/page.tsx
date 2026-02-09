@@ -32,6 +32,7 @@ import {
   RefreshCw,
   RotateCcw,
   X,
+  Plus,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { format } from "date-fns";
@@ -40,6 +41,10 @@ import { FinancialCard } from "@/components/ui/card/StatCards";
 import Badge from "@/components/ui/badge/Badge";
 import Pagination from "@/components/tables/Pagination";
 import * as XLSX from "xlsx";
+import { CreateCashFundDialog } from "./(components)/CreateCashFundDialog";
+import { ViewCashFundDialog } from "./(components)/ViewCashFundDialog";
+import { Dropdown } from "@/components/ui/dropdown/Dropdown";
+import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
 
 interface CashFund {
   id: number;
@@ -82,7 +87,10 @@ export default function CashFundPage() {
   const [selectedFund, setSelectedFund] = useState<CashFund | null>(null);
   const [showLockDialog, setShowLockDialog] = useState(false);
   const [showUnlockDialog, setShowUnlockDialog] = useState(false);
-  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [viewFundDate, setViewFundDate] = useState<string | null>(null);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
 
   // API Hooks
   const { data: response, isLoading, refetch } = useCashFunds({
@@ -141,7 +149,9 @@ export default function CashFundPage() {
   };
 
   const handleViewDetails = (fundDate: string) => {
-    router.push(`/finance/cash-fund/${fundDate}`);
+    setViewFundDate(fundDate);
+    setIsViewDialogOpen(true);
+    setOpenDropdownId(null);
   };
 
   const handleExport = () => {
@@ -263,6 +273,17 @@ export default function CashFundPage() {
             >
               <Download className="h-5 w-5" />
               Xuất Excel
+            </Button>
+          </Can>
+
+          <Can permission="create_cash_fund">
+            <Button
+              variant="primary"
+              size="ssmm"
+              onClick={() => setIsCreateDialogOpen(true)}
+            >
+              <Plus className="h-5 w-5" />
+              Tạo quỹ
             </Button>
           </Can>
         </div>
@@ -451,117 +472,117 @@ export default function CashFundPage() {
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto overflow-y-visible min-h-80 rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+      <div className="overflow-auto min-h-[500px] pb-48 rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
         {isLoading ? (
           <div className="flex h-64 items-center justify-center">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-gray-300 border-t-blue-600"></div>
           </div>
         ) : cashFunds && cashFunds.length > 0 ? (
           <Table>
-            <TableHeader className="border-b border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
+            <TableHeader className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200">
               <TableRow>
-                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Ngày quỹ
                 </th>
-                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Số dư đầu
                 </th>
-                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Tổng thu
                 </th>
-                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Tổng chi
                 </th>
-                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Số dư cuối
                 </th>
-                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Trạng thái
                 </th>
-                <th className="px-3 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Người đối chiếu
                 </th>
-                <th className="px-3 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                <th className="px-6 py-3 text-right text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
                   Thao tác
                 </th>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="divide-y divide-gray-200 dark:divide-gray-700">
               {cashFunds.map((fund) => (
-                <TableRow key={fund.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800">
-                  <TableCell className="px-3 py-4 text-sm font-medium text-gray-900 dark:text-white">{format(new Date(fund.fundDate), "dd/MM/yyyy")}</TableCell>
-                  <TableCell className="px-3 py-4 text-right text-sm text-gray-700 dark:text-gray-300">{formatCurrency(fund.openingBalance)}</TableCell>
-                  <TableCell className="px-3 py-4 text-right text-sm text-green-600 dark:text-green-400">
+                <TableRow key={fund.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                  <TableCell className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">{format(new Date(fund.fundDate), "dd/MM/yyyy")}</TableCell>
+                  <TableCell className="px-6 py-4 text-right text-sm text-gray-700 dark:text-gray-300">{formatCurrency(fund.openingBalance)}</TableCell>
+                  <TableCell className="px-6 py-4 text-right text-sm text-green-600 dark:text-green-400">
                     {formatCurrency(fund.totalReceipts)}
                   </TableCell>
-                  <TableCell className="px-3 py-4 text-right text-sm text-red-600 dark:text-red-400">
+                  <TableCell className="px-6 py-4 text-right text-sm text-red-600 dark:text-red-400">
                     {formatCurrency(fund.totalPayments)}
                   </TableCell>
-                  <TableCell className={`px-3 py-4 text-right text-sm font-semibold ${getBalanceColor(fund)}`}>
+                  <TableCell className={`px-6 py-4 text-right text-sm font-semibold ${getBalanceColor(fund)}`}>
                     {formatCurrency(fund.closingBalance)}
                   </TableCell>
-                  <TableCell className="px-3 py-4">
+                  <TableCell className="px-6 py-4">
                     {fund.isLocked ? (
                       <Badge color="green">
-                        <CheckCircle className="h-3 w-3 mr-1" />
                         Đã khóa
                       </Badge>
                     ) : (
                       <Badge color="yellow">
-                        <AlertCircle className="h-3 w-3 mr-1" />
                         Chưa khóa
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="px-3 py-4 text-sm text-gray-700 dark:text-gray-300">{fund.reconciler?.fullName || "—"}</TableCell>
-                  <TableCell className="px-3 py-4 text-right">
-                    <div className="relative flex justify-end">
-                      <button
-                        onClick={() =>
-                          setOpenDropdownId(openDropdownId === fund.id.toString() ? null : fund.id.toString())
-                        }
-                        className="rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700"
-                      >
-                        <MoreVertical className="h-4 w-4" />
-                      </button>
+                  <TableCell className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">{fund.reconciler?.fullName || "—"}</TableCell>
+                  <TableCell className="px-6 py-4 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <Can permission="view_cash_fund">
+                        <button
+                          onClick={() => handleViewDetails(fund.fundDate)}
+                          className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                          title="Xem chi tiết"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                      </Can>
 
-                      {openDropdownId === fund.id.toString() && (
-                        <div className="absolute right-0 top-full z-10 mt-1 w-48 rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
-                          <Can permission="view_cash_fund">
-                            <button
-                              onClick={() => handleViewDetails(fund.fundDate)}
-                              className="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                            >
-                              <Eye className="h-4 w-4" />
-                              Xem chi tiết
-                            </button>
-                          </Can>
+                      <div className={`relative ${openDropdownId === fund.id ? 'z-[100]' : 'z-50'}`}>
+                        <button
+                          onClick={() =>
+                            setOpenDropdownId(openDropdownId === fund.id ? null : fund.id)
+                          }
+                          className="dropdown-toggle rounded p-1 hover:bg-gray-100 dark:hover:bg-gray-700"
+                        >
+                          <MoreVertical className="h-4 w-4 text-gray-600 dark:text-gray-400" />
+                        </button>
 
+                        <Dropdown
+                          isOpen={openDropdownId === fund.id}
+                          onClose={() => setOpenDropdownId(null)}
+                          className="w-48 right-0 top-full mt-1"
+                        >
                           {!fund.isLocked && (
                             <Can permission="lock_cash_fund">
-                              <button
-                                onClick={() => handleLock(fund)}
-                                className="flex w-full items-center gap-2 px-4 py-2 text-sm text-green-600 hover:bg-gray-100 dark:hover:bg-gray-700"
-                              >
-                                <Lock className="h-4 w-4" />
-                                Khóa quỹ
-                              </button>
+                              <DropdownItem onItemClick={() => handleLock(fund)}>
+                                <div className="flex items-center gap-2 text-green-600 dark:text-green-400">
+                                  <Lock className="h-4 w-4" />
+                                  <span>Khóa quỹ</span>
+                                </div>
+                              </DropdownItem>
                             </Can>
                           )}
 
                           {fund.isLocked && (
                             <Can permission="unlock_cash_fund">
-                              <button
-                                onClick={() => handleUnlock(fund)}
-                                className="flex w-full items-center gap-2 px-4 py-2 text-sm text-yellow-600 hover:bg-gray-100 dark:hover:bg-gray-700"
-                              >
-                                <Unlock className="h-4 w-4" />
-                                Mở khóa
-                              </button>
+                              <DropdownItem onItemClick={() => handleUnlock(fund)}>
+                                <div className="flex items-center gap-2 text-yellow-600 dark:text-yellow-400">
+                                  <Unlock className="h-4 w-4" />
+                                  <span>Mở khóa</span>
+                                </div>
+                              </DropdownItem>
                             </Can>
                           )}
-                        </div>
-                      )}
+                        </Dropdown>
+                      </div>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -629,6 +650,17 @@ export default function CashFundPage() {
         }}
         confirmText="Mở khóa"
         variant="warning"
+      />
+
+      <CreateCashFundDialog
+        isOpen={isCreateDialogOpen}
+        onClose={() => setIsCreateDialogOpen(false)}
+      />
+
+      <ViewCashFundDialog
+        isOpen={isViewDialogOpen}
+        onClose={() => setIsViewDialogOpen(false)}
+        fundDate={viewFundDate}
       />
     </div>
   );

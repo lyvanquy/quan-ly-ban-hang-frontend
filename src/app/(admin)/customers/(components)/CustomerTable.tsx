@@ -30,14 +30,16 @@ interface CustomerTableProps {
   customers: Customer[];
   isLoading?: boolean;
   onDelete?: (id: number, customerName: string) => void;
-  onEdit?: (customer: Customer) => void; // <--- THÊM MỚI: Prop để nhận hàm mở Dialog
+  onEdit?: (customer: Customer) => void;
+  onView?: (customer: Customer) => void; // <--- ADDED: Prop to handle view action
 }
 
 export default function CustomerTable({
   customers,
   isLoading = false,
   onDelete,
-  onEdit, // <--- THÊM MỚI
+  onEdit,
+  onView, // <--- ADDED
 }: CustomerTableProps) {
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
 
@@ -92,17 +94,22 @@ export default function CustomerTable({
             {customers.map((customer) => (
               <TableRow key={customer.id}>
                 <TableCell className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
-                  {customer.customerCode || "—"}
+                  <button
+                    onClick={() => onView && onView(customer)}
+                    className="font-medium text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+                  >
+                    {customer.customerCode || "—"}
+                  </button>
                 </TableCell>
                 <TableCell className="px-6 py-4">
                   <div className="flex items-center gap-3">
                     <div>
-                      <Link
-                        href={`/customers/${customer.id}`}
-                        className="font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400"
+                      <button
+                        onClick={() => onView && onView(customer)}
+                        className="font-medium text-gray-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 text-left"
                       >
                         {customer.customerName}
-                      </Link>
+                      </button>
                       {customer.contactPerson && (
                         <div className="text-xs text-gray-500 dark:text-gray-400">
                           {customer.contactPerson}
@@ -213,13 +220,13 @@ export default function CustomerTable({
                 <TableCell className="px-6 py-4 text-right text-sm font-medium">
                   <div className="relative flex items-center justify-end gap-1">
                     {/* Quick View Link */}
-                    <Link
-                      href={`/customers/${customer.id}`}
+                    <button
+                      onClick={() => onView && onView(customer)}
                       className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
                       title="Xem chi tiết"
                     >
                       <Eye className="h-4 w-4" />
-                    </Link>
+                    </button>
 
                     {/* Dropdown Menu */}
                     <div className="relative">

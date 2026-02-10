@@ -37,6 +37,8 @@ interface CustomerFormProps {
   onSubmit: (data: CreateCustomerInput | UpdateCustomerInput) => void;
   onCancel?: () => void;
   isLoading?: boolean;
+  hideActions?: boolean;
+  formId?: string;
 }
 
 export default function CustomerForm({
@@ -45,6 +47,8 @@ export default function CustomerForm({
   onSubmit,
   onCancel,
   isLoading = false,
+  hideActions = false,
+  formId,
 }: CustomerFormProps) {
   // Form Setup
   const {
@@ -116,7 +120,7 @@ export default function CustomerForm({
   const watchProvince = watch("province");
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form id={formId} onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {/* Basic Information */}
       <div className="rounded-lg border border-gray-200 bg-white p-6 dark:border-gray-700 dark:bg-gray-900">
         <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
@@ -519,18 +523,20 @@ export default function CustomerForm({
       </div>
 
       {/* Form Actions */}
-      <div className="flex items-center justify-end gap-3">
-        {onCancel && (
-          <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isLoading}>
-            <X className="mr-2 h-4 w-4" />
-            Hủy
+      {!hideActions && (
+        <div className="flex items-center justify-end gap-3">
+          {onCancel && (
+            <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isLoading}>
+              <X className="mr-2 h-4 w-4" />
+              Hủy
+            </Button>
+          )}
+          <Button type="submit" variant="primary" disabled={isLoading} size="sm">
+            <Save className="mr-2 h-4 w-4" />
+            {isLoading ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo khách hàng"}
           </Button>
-        )}
-        <Button type="submit" variant="primary" disabled={isLoading} size="sm">
-          <Save className="mr-2 h-4 w-4" />
-          {isLoading ? "Đang lưu..." : isEdit ? "Cập nhật" : "Tạo khách hàng"}
-        </Button>
-      </div>
+        </div>
+      )}
     </form>
   );
 }

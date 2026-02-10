@@ -51,7 +51,7 @@ export function CustomerDialog({
       isOpen={isOpen}
       onClose={onClose}
       // Điều chỉnh kích thước modal phù hợp với form dài
-      className="!max-w-4xl w-full h-[90vh] flex flex-col p-0 overflow-hidden"
+      className="!max-w-none w-[98vw] h-[95vh] flex flex-col p-0 overflow-hidden"
     >
       <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700 bg-white dark:bg-gray-800">
         <div>
@@ -73,7 +73,49 @@ export function CustomerDialog({
           onSubmit={handleSubmit}
           onCancel={onClose}
           isLoading={isLoading}
+          hideActions={true}
+          formId="customer-form"
         />
+      </div>
+
+      <div className="flex items-center justify-end gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={isLoading}
+          className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+        >
+          Hủy
+        </button>
+        <button
+          type="submit"
+          form="customer-form"
+          disabled={isLoading}
+          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isLoading && (
+            <svg
+              className="h-4 w-4 animate-spin"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+              />
+            </svg>
+          )}
+          {isEdit ? "Cập nhật" : "Tạo khách hàng"}
+        </button>
       </div>
     </Modal>
   );

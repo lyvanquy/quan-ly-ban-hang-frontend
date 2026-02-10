@@ -21,6 +21,7 @@ import * as XLSX from "xlsx";
 // --- IMPORTS MỚI TỪ FOLDER (components) ---
 import CustomerTable from "./(components)/CustomerTable";
 import { CustomerDialog } from "./(components)/CustomerDialog";
+import { ViewCustomerDialog } from "./(components)/ViewCustomerDialog";
 
 export default function CustomersPage() {
   const router = useRouter();
@@ -45,6 +46,15 @@ export default function CustomersPage() {
   // Delete dialog state
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
+
+  // View dialog state
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [selectedViewCustomerId, setSelectedViewCustomerId] = useState<number | null>(null);
+
+  const handleOpenView = (customer: Customer) => {
+    setSelectedViewCustomerId(customer.id);
+    setIsViewDialogOpen(true);
+  };
 
   // Excel Preview state
   const [isExportPreviewOpen, setIsExportPreviewOpen] = useState(false);
@@ -780,6 +790,20 @@ export default function CustomersPage() {
           }
         }}
         onEdit={handleOpenEdit} // Pass the edit handler to the table
+        onView={handleOpenView} // Pass the view handler
+      />
+
+      <ViewCustomerDialog
+        isOpen={isViewDialogOpen}
+        onClose={() => {
+          setIsViewDialogOpen(false);
+          setSelectedViewCustomerId(null);
+        }}
+        customerId={selectedViewCustomerId}
+        onEdit={(customer) => {
+            setIsViewDialogOpen(false);
+            handleOpenEdit(customer);
+        }}
       />
 
       {/* Pagination */}

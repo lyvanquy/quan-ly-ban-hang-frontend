@@ -4,7 +4,8 @@ import React, { useRef, useEffect } from "react";
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
-  className?: string;
+  className?: string; // Classes for the inner content div
+  containerClassName?: string; // Classes for the outer fixed overlay div
   overlayClassName?: string;
   children: React.ReactNode;
   showCloseButton?: boolean; // New prop to control close button visibility
@@ -16,6 +17,7 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   children,
   className,
+  containerClassName,
   overlayClassName,
   showCloseButton = true, // Default to true for backwards compatibility
   isFullscreen = false,
@@ -57,7 +59,7 @@ export const Modal: React.FC<ModalProps> = ({
     : "relative w-full rounded-3xl bg-white  dark:bg-gray-900";
 
   return (
-    <div className="fixed inset-0 z-99999 flex items-center justify-center p-4 modal">
+    <div className={`fixed inset-0 z-99999 flex items-center justify-center p-4 modal ${containerClassName || ''}`}>
       {!isFullscreen && (
         <div
           className={`fixed inset-0 h-full w-full bg-black/50 ${overlayClassName || ''}`}

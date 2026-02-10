@@ -9,7 +9,14 @@ import {
     UpdateTaskDto 
 } from "@/types/crm.types";
 
+import { ApiResponse } from "@/types";
+
 // --- TICKET HOOKS ---
+
+// --- QUERY KEYS ---
+export const crmKeys = {
+  tasks: ["crm-tasks"] as const,
+};
 
 export const useTickets = (params?: any) => {
     return useQuery({
@@ -76,16 +83,13 @@ export const useDeleteTicket = () => {
 
 export const useCrmTasks = (params?: any) => {
     return useQuery({
-        queryKey: ["crm-tasks", params],
+        queryKey: [...crmKeys.tasks, params],
         queryFn: async () => {
-            const response = await axiosClient.get("/tasks", { params });
-            // Adapt API response if necessary, assuming it returns { data: [], pagination: {} }
-            // If the UI expects just the array or a specific structure, ensure it matches.
-            return response.data;
+            const { data } = await axiosClient.get<ApiResponse<CrmTask[]>>("/tasks", { params });
+            return data;
         }
     });
 };
-
 export const useCreateCrmTask = () => {
     const queryClient = useQueryClient();
     return useMutation({
@@ -108,6 +112,18 @@ export const useUpdateCrmTask = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["crm-tasks"] });
+        }
+    });
+};
+
+export const useDeleteCrmTask = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: number) => {
+            await axiosClient.delete(`/tasks/${id}`);
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: crmKeys.tasks });
         }
     });
 };

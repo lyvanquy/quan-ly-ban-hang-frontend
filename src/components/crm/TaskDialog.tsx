@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { Modal } from "@/components/ui/modal";
 import Button from "@/components/ui/button/Button";
 import { CreateTaskDto, CrmTask, TaskStatus } from "@/types/crm.types";
+// Import hook lấy khách hàng (Đảm bảo bạn đã có hook này trong dự án)
+import { useCustomers } from "@/hooks/api/useCustomers"; 
 
 interface TaskDialogProps {
   isOpen: boolean;
@@ -40,6 +42,15 @@ const TaskDialog: React.FC<TaskDialogProps> = ({
     },
   });
 
+  // --- LẤY DỮ LIỆU KHÁCH HÀNG TỪ API ---
+  const { data: customersResponse, isLoading: isLoadingCustomers } = useCustomers({
+    page: 1,
+    limit: 100, // Lấy 100 khách hàng để chọn (có thể tối ưu bằng search sau)
+  });
+  
+  // Cast dữ liệu an toàn
+  const customers = customersResponse?.data || []; 
+
   useEffect(() => {
     if (isOpen) {
       if (initialData) {
@@ -50,13 +61,12 @@ const TaskDialog: React.FC<TaskDialogProps> = ({
         setValue("type", initialData.type);
         setValue("customerId", initialData.customerId);
         
-        // Format hiển thị lên input (YYYY-MM-DDTHH:mm)
         if (initialData.dueDate) {
             const date = new Date(initialData.dueDate);
-            // Lưu ý: Cắt chuỗi để phù hợp với input datetime-local
-            // Cách này sẽ lấy giờ theo UTC gốc, nếu muốn hiển thị giờ địa phương cần chỉnh lại logic timezone
-            const formattedDate = date.toISOString().slice(0, 16); 
-            setValue("dueDate", formattedDate);
+            // Fix múi giờ cho input datetime-local
+            // Tạo chuỗi YYYY-MM-DDThh:mm theo giờ địa phương
+            const localIsoString = new Date(date.getTime() - (date.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+            setValue("dueDate", localIsoString);
         }
       } else {
         reset({
@@ -72,28 +82,22 @@ const TaskDialog: React.FC<TaskDialogProps> = ({
     }
   }, [initialData, setValue, reset, isOpen]);
 
-  // --- PHẦN SỬA ĐỔI QUAN TRỌNG Ở ĐÂY ---
   const handleFormSubmit = (data: TaskFormData) => {
-    // 1. Convert customerId sang number
-    // 2. Convert dueDate sang ISO String (có Z ở cuối) để Backend Zod chấp nhận
-    
     let formattedDueDate = data.dueDate;
     if (data.dueDate) {
-        // data.dueDate từ input là: "2024-02-10T14:30"
+        // Chuyển về ISO chuẩn cho BE
         const dateObj = new Date(data.dueDate); 
-        // toISOString() sẽ trả về: "2024-02-10T07:30:00.000Z" (nếu là GMT+7)
         formattedDueDate = dateObj.toISOString(); 
     }
 
     const formattedData = {
         ...data,
-        customerId: Number(data.customerId),
+        customerId: Number(data.customerId), // Convert string -> number
         dueDate: formattedDueDate,
     };
     
     onSubmit(formattedData);
   };
-  // --------------------------------------
 
   return (
     <Modal
@@ -169,19 +173,23 @@ const TaskDialog: React.FC<TaskDialogProps> = ({
               <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Khách hàng <span className="text-red-500">*</span>
               </label>
-              {/* TODO: Nên thay bằng SearchableSelect lấy data từ API Customers */}
               <select
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                 {...register("customerId", { required: "Vui lòng chọn khách hàng" })}
+                disabled={isLoadingCustomers}
               >
                 <option value="">-- Chọn khách hàng --</option>
-                <option value="1">Nguyễn Văn A</option>
-                <option value="2">Trần Thị B</option>
-                <option value="3">Công ty ABC</option>
+                {/* --- RENDER KHÁCH HÀNG THẬT --- */}
+                {customers.map((customer: any) => (
+                    <option key={customer.id} value={customer.id}>
+                        {customer.customerCode} - {customer.customerName}
+                    </option>
+                ))}
               </select>
               {errors.customerId && (
                 <p className="mt-1 text-xs text-red-500">{errors.customerId.message}</p>
               )}
+              {isLoadingCustomers && <p className="text-xs text-gray-400 mt-1">Đang tải danh sách...</p>}
             </div>
 
             <div>

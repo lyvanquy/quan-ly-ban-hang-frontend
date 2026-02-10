@@ -8,29 +8,40 @@ import toast from "react-hot-toast";
 // Import Components
 import TaskTable from "@/components/crm/TaskTable";
 import TaskDialog from "@/components/crm/TaskDialog";
+import ConfirmDialog from "@/components/ui/modal/ConfirmDialog"; // Đừng quên import ConfirmDialog
 
-// Import Hooks & Types (Giữ nguyên như bạn muốn)
+// Import Hooks & Types
 import { 
   useCrmTasks, 
   useCreateCrmTask, 
-  useUpdateCrmTask 
+  useUpdateCrmTask,
+  useDeleteCrmTask // Import hook xóa mới thêm
 } from "@/hooks/api/useCrm";
 import { CrmTask, CreateTaskDto } from "@/types/crm.types";
-
-import { ApiResponse } from "@/types";
 
 export default function TaskPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<CrmTask | null>(null);
 
+  // State cho Delete Dialog
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [taskToDeleteId, setTaskToDeleteId] = useState<number | null>(null);
+
   // API Hooks
   const { data: response, isLoading } = useCrmTasks();
   const createTask = useCreateCrmTask();
   const updateTask = useUpdateCrmTask();
+  const deleteTask = useDeleteCrmTask(); // Sử dụng hook xóa
 
-  // Lấy danh sách task
-  const tasks = (response as unknown as ApiResponse<CrmTask[]>)?.data || [];
+  // Logic lấy data an toàn
+  let tasks: CrmTask[] = [];
+  if (Array.isArray(response)) {
+      tasks = response;
+  } else if (response && (response as any).data && Array.isArray((response as any).data)) {
+      tasks = (response as any).data;
+  }
 
+  // Handlers Create/Edit
   const handleOpenCreate = () => {
     setSelectedTask(null);
     setIsDialogOpen(true);
@@ -41,10 +52,25 @@ export default function TaskPage() {
     setIsDialogOpen(true);
   };
 
-  // Hàm xử lý placeholder cho Delete (để không lỗi Table)
-  const handleFakeDelete = (id: number) => {
-    toast("Chức năng xóa đang bị tắt", { icon: "🔒" });
+  // --- Handlers Delete (Mới) ---
+  const handleOpenDelete = (id: number) => {
+    setTaskToDeleteId(id);
+    setIsDeleteDialogOpen(true);
   };
+
+  const handleConfirmDelete = async () => {
+    if (!taskToDeleteId) return;
+    try {
+      await deleteTask.mutateAsync(taskToDeleteId);
+      toast.success("Xóa nhiệm vụ thành công");
+      setIsDeleteDialogOpen(false);
+      setTaskToDeleteId(null);
+    } catch (error) {
+      toast.error("Lỗi khi xóa nhiệm vụ");
+      console.error(error);
+    }
+  };
+  // ---------------------------
 
   const handleSubmit = async (formData: CreateTaskDto | Partial<CrmTask>) => {
     try {
@@ -93,17 +119,30 @@ export default function TaskPage() {
             tasks={tasks} 
             isLoading={isLoading} 
             onEdit={handleOpenEdit} 
-            onDelete={handleFakeDelete} // Truyền hàm giả để không lỗi
+            onDelete={handleOpenDelete} // Truyền hàm mở dialog xóa
         />
       </div>
 
-      {/* Dialog */}
+      {/* Create/Edit Dialog */}
       <TaskDialog
         isOpen={isDialogOpen}
         onClose={() => setIsDialogOpen(false)}
         onSubmit={handleSubmit}
         initialData={selectedTask}
         isSubmitting={createTask.isPending || updateTask.isPending}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        onConfirm={handleConfirmDelete}
+        title="Xóa nhiệm vụ"
+        message="Bạn có chắc chắn muốn xóa nhiệm vụ này không? Hành động này không thể hoàn tác."
+        confirmText="Xóa"
+        cancelText="Hủy"
+        variant="danger"
+        isLoading={deleteTask.isPending}
       />
     </div>
   );

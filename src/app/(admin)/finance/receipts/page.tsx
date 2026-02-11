@@ -25,6 +25,8 @@ import { Can } from "@/components/auth/Can";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import { ReceiptDialog } from "./(components)/ReceiptDialog";
+import { ViewReceiptDialog } from "./(components)/ViewReceiptDialog";
 import {
   Table,
   TableBody,
@@ -57,6 +59,9 @@ import { SearchBar } from "@/components/ui/SearchBar";
 import Pagination from "@/components/tables/Pagination";
 import { useDebounce } from "@/hooks";
 import * as XLSX from "xlsx";
+import { useRef } from "react";
+import { useReactToPrint } from "react-to-print";
+import { PaymentReceiptTemplate } from "@/components/finance/print/PaymentReceiptTemplate";
 
 export default function PaymentReceiptsPage() {
   const router = useRouter();
@@ -78,6 +83,15 @@ export default function PaymentReceiptsPage() {
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showPostDialog, setShowPostDialog] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<{ id: number; receiptCode: string } | null>(null);
+  const [isReceiptDialogOpen, setIsReceiptDialogOpen] = useState(false);
+  const [editingReceiptId, setEditingReceiptId] = useState<number | null>(null);
+
+  const [viewReceiptId, setViewReceiptId] = useState<number | null>(null);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+
+  const [printData, setPrintData] = useState<PaymentReceipt | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
+  const reactToPrintFn = useReactToPrint({ contentRef: printRef });
 
   // Fetch receipts
   const { data: receiptWrapper, isLoading } = usePaymentReceipts({
@@ -172,7 +186,33 @@ export default function PaymentReceiptsPage() {
   };
 
   const handlePrint = (id: number) => {
+    /* 
+    // Logic gốc: Mở tab mới
     window.open(`/finance/receipts/${id}/print`, "_blank");
+    */
+
+    // New logic: Print in-page
+    const receiptToPrint = receipts?.find((r: any) => r.id === id);
+    if (receiptToPrint) {
+        setPrintData(receiptToPrint);
+        setTimeout(() => {
+            reactToPrintFn();
+        }, 100);
+    }
+
+    setOpenDropdownId(null);
+  };
+
+  const handleView = (id: number) => {
+    /* 
+    // Logic gốc: Chuyển sang trang chi tiết
+    router.push(`/finance/receipts/${id}`);
+    */
+
+    // Logic mới: Mở Dialog
+    setViewReceiptId(id);
+    setIsViewDialogOpen(true);
+
     setOpenDropdownId(null);
   };
 
@@ -347,7 +387,14 @@ export default function PaymentReceiptsPage() {
             <Button
               variant="primary"
               size="ssmm"
-              onClick={() => router.push("/finance/receipts/create")}
+              onClick={() => {
+                // Logic Dialog mới
+                setEditingReceiptId(null);
+                setIsReceiptDialogOpen(true);
+
+                // Logic cũ: Chuyển sang trang tạo mới
+                // router.push("/finance/receipts/create");
+              }}
             >
               <Plus className="h-5 w-5" />
               Lập Phiếu Thu
@@ -760,7 +807,13 @@ export default function PaymentReceiptsPage() {
                     </TableCell>
                     <TableCell className="px-3 py-4 text-sm font-bold text-gray-900 dark:text-white">
                       <button
-                        onClick={() => router.push(`/finance/receipts/${receipt.id}`)}
+                        onClick={() => {
+                          // Logic Dialog mới
+                          handleView(receipt.id);
+
+                          // Logic cũ: Chuyển sang trang chi tiết
+                          // router.push(`/finance/receipts/${receipt.id}`);
+                        }}
                         className="hover:text-blue-600 hover:underline dark:hover:text-blue-400"
                       >
                         {receipt.receiptCode}
@@ -807,7 +860,13 @@ export default function PaymentReceiptsPage() {
                       <div className="relative flex items-center justify-end gap-1">
                         {/* Quick View Link */}
                         <Button
-                          onClick={() => router.push(`/finance/receipts/${receipt.id}`)}
+                          onClick={() => {
+                            // New: Open Dialog
+                            handleView(receipt.id);
+
+                            // Original code:
+                            // router.push(`/finance/receipts/${receipt.id}`)
+                          }}
                           variant="normal"
                           size="normal"
                           className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
@@ -855,8 +914,13 @@ export default function PaymentReceiptsPage() {
                               <Can permission="update_payment_receipt">
                                 <DropdownItem
                                   onClick={() => {
-                                    router.push(`/finance/receipts/${receipt.id}/edit`);
+                                    // Logic Dialog mới
+                                    setEditingReceiptId(receipt.id);
+                                    setIsReceiptDialogOpen(true);
                                     setOpenDropdownId(null);
+
+                                    // Logic cũ: Chuyển sang trang chỉnh sửa
+                                    // router.push(`/finance/receipts/${receipt.id}/edit`);
                                   }}
                                   className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
                                 >
@@ -997,6 +1061,31 @@ export default function PaymentReceiptsPage() {
         isLoading={postReceipt.isPending}
         showNotes={true}
       />
+
+      {/* Create/Edit Receipt Dialog */}
+      <ReceiptDialog
+        isOpen={isReceiptDialogOpen}
+        onClose={() => setIsReceiptDialogOpen(false)}
+        receiptId={editingReceiptId}
+      />
+
+      <ViewReceiptDialog
+        isOpen={isViewDialogOpen}
+        onClose={() => setIsViewDialogOpen(false)}
+        receiptId={viewReceiptId}
+        onEdit={(id) => {
+            setEditingReceiptId(id);
+            setIsReceiptDialogOpen(true);
+        }}
+      />
+
+      <div style={{ display: "none" }}>
+        <PaymentReceiptTemplate ref={printRef} receipt={printData} />
+      </div>
+
+      {/* Old logic preserved as requested: 
+          router.push(`/finance/receipts/${receipt.id}`) 
+      */}
     </div>
   );
 }

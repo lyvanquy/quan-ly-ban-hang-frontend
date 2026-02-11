@@ -21,6 +21,8 @@ import { Can } from "@/components/auth/Can";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
 import ConfirmDialog from "@/components/ui/modal/ConfirmDialog";
+import { VoucherDialog } from "./(components)/VoucherDialog";
+import { ViewVoucherDialog } from "./(components)/ViewVoucherDialog";
 import {
   Table,
   TableBody,
@@ -53,6 +55,9 @@ import { SearchBar } from "@/components/ui/SearchBar";
 import Pagination from "@/components/tables/Pagination";
 import { useDebounce } from "@/hooks";
 import * as XLSX from "xlsx";
+import { useRef } from "react";
+import { useReactToPrint } from "react-to-print";
+import { PaymentVoucherTemplate } from "@/components/finance/print/PaymentVoucherTemplate";
 
 export default function PaymentVouchersPage() {
   const router = useRouter();
@@ -75,6 +80,15 @@ export default function PaymentVouchersPage() {
   const [showPostDialog, setShowPostDialog] = useState(false);
   const [showBulkPostDialog, setShowBulkPostDialog] = useState(false);
   const [selectedVoucher, setSelectedVoucher] = useState<{ id: number; voucherCode: string } | null>(null);
+  const [isVoucherDialogOpen, setIsVoucherDialogOpen] = useState(false);
+  const [editingVoucherId, setEditingVoucherId] = useState<number | null>(null);
+  
+  const [viewVoucherId, setViewVoucherId] = useState<number | null>(null);
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+
+  const [printData, setPrintData] = useState<PaymentVoucher | null>(null);
+  const printRef = useRef<HTMLDivElement>(null);
+  const reactToPrintFn = useReactToPrint({ contentRef: printRef });
 
   // Fetch vouchers
   const { data: voucherWrapper, isLoading } = usePaymentVouchers({
@@ -170,7 +184,33 @@ export default function PaymentVouchersPage() {
   };
 
   const handlePrint = (id: number) => {
+    /* 
+    // Logic gốc: Mở tab mới
     window.open(`/finance/vouchers/${id}/print`, "_blank");
+    */
+
+    // Logic mới: In tại trang
+    const voucherToPrint = vouchers?.find((v: any) => v.id === id);
+    if (voucherToPrint) {
+        setPrintData(voucherToPrint);
+        setTimeout(() => {
+            reactToPrintFn();
+        }, 100);
+    }
+    
+    setOpenDropdownId(null);
+  };
+
+  const handleView = (id: number) => {
+    /* 
+    // Logic gốc: Chuyển sang trang chi tiết
+    router.push(`/finance/vouchers/${id}`);
+    */
+
+    // Logic mới: Mở Dialog
+    setViewVoucherId(id);
+    setIsViewDialogOpen(true);
+    
     setOpenDropdownId(null);
   };
 
@@ -384,7 +424,14 @@ export default function PaymentVouchersPage() {
             <Button
               variant="primary"
               size="ssmm"
-              onClick={() => router.push("/finance/vouchers/create")}
+              onClick={() => {
+                // Logic Dialog mới
+                setEditingVoucherId(null);
+                setIsVoucherDialogOpen(true);
+
+                // Logic cũ: Chuyển sang trang tạo mới
+                // router.push("/finance/vouchers/create");
+              }}
             >
               <Plus className="h-5 w-5" />
               Lập Phiếu Chi
@@ -821,7 +868,13 @@ export default function PaymentVouchersPage() {
                   </TableCell>
                   <TableCell className="px-3 py-4 text-sm font-bold text-gray-900 dark:text-white">
                     <button
-                      onClick={() => router.push(`/finance/vouchers/${voucher.id}`)}
+                      onClick={() => {
+                        // Logic Dialog mới
+                        handleView(voucher.id);
+
+                        // Logic cũ: Chuyển sang trang chi tiết
+                        // router.push(`/finance/vouchers/${voucher.id}`);
+                      }}
                       className="hover:text-blue-600 hover:underline dark:hover:text-blue-400"
                     >
                       {voucher.voucherCode}
@@ -859,7 +912,13 @@ export default function PaymentVouchersPage() {
                     <div className="relative flex items-center justify-end gap-1">
                       {/* Quick View Link */}
                       <Button
-                        onClick={() => router.push(`/finance/vouchers/${voucher.id}`)}
+                        onClick={() => {
+                          // New: Open Dialog
+                          handleView(voucher.id);
+                          
+                          // Original code:
+                          // router.push(`/finance/vouchers/${voucher.id}`)
+                        }}
                         variant="normal"
                         size="normal"
                         className="rounded p-1 text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
@@ -907,8 +966,13 @@ export default function PaymentVouchersPage() {
                             <Can permission="update_payment_voucher">
                               <DropdownItem
                                 onClick={() => {
-                                  router.push(`/finance/vouchers/${voucher.id}/edit`);
+                                  // Logic Dialog mới
+                                  setEditingVoucherId(voucher.id);
+                                  setIsVoucherDialogOpen(true);
                                   setOpenDropdownId(null);
+
+                                  // Logic cũ: Chuyển sang trang chỉnh sửa
+                                  // router.push(`/finance/vouchers/${voucher.id}/edit`);
                                 }}
                                 className="text-blue-600! hover:bg-blue-50! dark:text-blue-400! dark:hover:bg-blue-900/20!"
                               >
@@ -1061,6 +1125,31 @@ export default function PaymentVouchersPage() {
         variant="success"
         isLoading={bulkPostVoucher.isPending}
       />
+
+      {/* Create/Edit Voucher Dialog */}
+      <VoucherDialog
+        isOpen={isVoucherDialogOpen}
+        onClose={() => setIsVoucherDialogOpen(false)}
+        voucherId={editingVoucherId}
+      />
+
+      <ViewVoucherDialog
+        isOpen={isViewDialogOpen}
+        onClose={() => setIsViewDialogOpen(false)}
+        voucherId={viewVoucherId}
+        onEdit={(id) => {
+            setEditingVoucherId(id);
+            setIsVoucherDialogOpen(true);
+        }}
+      />
+
+      <div style={{ display: "none" }}>
+        <PaymentVoucherTemplate ref={printRef} voucher={printData} />
+      </div>
+      
+      {/* Old logic preserved as requested: 
+          router.push(`/finance/vouchers/${voucher.id}`) 
+      */}
     </div>
   );
 }

@@ -26,12 +26,14 @@ interface BadgeProps {
   endIcon?: React.ReactNode; // Icon at the end
   children: React.ReactNode; // Badge content
   title?: string; // Tooltip text
+  className?: string;
 }
 
 const Badge: React.FC<BadgeProps> = ({
   variant = "light",
   color = "primary",
   size = "md",
+  
   startIcon,
   endIcon,
   children,

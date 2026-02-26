@@ -25,11 +25,12 @@ import DebtReconciliationTable from "@/components/finance/ReconciliationTable";
 import DebtReconciliationModals from "@/components/finance/ReconciliationModals";
 import IntegrityWidget from "@/components/finance/IntegrityWidget";
 import { formatCurrency } from "@/lib/utils";
-import { ViewDebtReconciliationDialog } from "./(components)/ViewDebtReconciliationDialog";
+import {  DebtReconciliationExportPreviewDialog } from "./(components)/DebtReconciliationExportPreviewDialog";
 
 // Types & Utils
 import type { DebtListItem, DebtSummary, DebtReconciliationParams, DebtType } from "@/types/debt-reconciliation.types";
 import { exportDebtToExcel } from "@/utils/list-debt-excel-export"; 
+import { ViewDebtReconciliationDialog } from "./(components)/ViewDebtReconciliationDialog";
 
 export default function DebtReconciliationPage() {
     const isAdmin = true;
@@ -67,6 +68,11 @@ export default function DebtReconciliationPage() {
     });
     const [isViewOpen, setIsViewOpen] = useState(false);
 
+    // State for Export Preview Dialog
+    const [isExportPreviewOpen, setExportPreviewOpen] = useState(false);
+    const [exportData, setExportData] = useState<DebtListItem[]>([]);
+    const [exportType, setExportType] = useState<'all' | 'customer' | 'supplier'>('all');
+
     const handleView = (id: number | string, type: DebtType, year: string) => {
         setViewData({ id: Number(id), type, year: Number(year) });
         setIsViewOpen(true);
@@ -88,24 +94,20 @@ export default function DebtReconciliationPage() {
 
     const currentViewYear = filters.year || new Date().getFullYear();
 
-    // --- 3. EXPORT EXCEL LOGIC (SỬA LẠI HOÀN TOÀN) ---
-    // Sử dụng Mutation để fetch data theo yêu cầu (On-demand)
+    // --- 3. EXPORT EXCEL LOGIC ---
     const exportMutation = useExportDebtMutation();
     const isExporting = exportMutation.isPending;
 
-    // Hàm xử lý khi bấm vào menu con
     const handleExportClick = (type: 'all' | 'customer' | 'supplier') => {
-        setIsMenuOpen(false); // Đóng menu ngay lập tức
-
-        // Gọi API ngay tại thời điểm click với tham số 'type' cụ thể
-        // Không cần chờ State update -> Fix triệt để lỗi "Không có dữ liệu"
+        setIsMenuOpen(false);
+        setExportType(type);
         exportMutation.mutate(
             { year: currentViewYear, type },
             {
                 onSuccess: (data) => {
-                    // Kiểm tra và xuất file
                     if (data && data.length > 0) {
-                        exportDebtToExcel(data, currentViewYear, type);
+                        setExportData(data);
+                        setExportPreviewOpen(true);
                     } else {
                         alert(`Không tìm thấy dữ liệu (${type}) để xuất file!`);
                     }
@@ -117,6 +119,12 @@ export default function DebtReconciliationPage() {
             }
         );
     };
+
+    const handleConfirmExport = () => {
+        exportDebtToExcel(exportData, currentViewYear, exportType);
+        setExportPreviewOpen(false);
+    };
+
 
     // --- 4. LOGIC XỬ LÝ DỮ LIỆU HIỂN THỊ TRÊN BẢNG ---
     const rawData = apiResponse as any;
@@ -263,8 +271,8 @@ export default function DebtReconciliationPage() {
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                     <SummaryCard label="Nợ đầu kỳ" value={finalSummary.opening} icon={Activity} color="text-gray-600" bg="bg-white" />
                     <SummaryCard label="Tổng mua (+)" value={finalSummary.increase} icon={ArrowUpRight} color="text-blue-600" bg="bg-white" />
-                    <SummaryCard label="Tổng trả hàng (-)" value={finalSummary.returnAmount} icon={ArrowDownLeft} color="text-indigo-600" bg="bg-white" />
-                    <SummaryCard label="Điều chỉnh" value={finalSummary.adjustmentAmount} icon={Scale} color="text-purple-600" bg="bg-white" />
+                    <SummaryCard label="Tổng trả hàng (-)" value_obj={finalSummary.returnAmount} icon={ArrowDownLeft} color="text-indigo-600" bg="bg-white" />
+                    <SummaryCard label="Điều chỉnh" value_obj={finalSummary.adjustmentAmount} icon={Scale} color="text-purple-600" bg="bg-white" />
                     <SummaryCard label="Tổng thanh toán (-)" value={finalSummary.payment} icon={DollarSign} color="text-green-600" bg="bg-white" />
 
                     <div className="col-span-2 md:col-span-1 lg:col-span-1 rounded-xl border border-red-200 bg-red-50 p-4 shadow-sm flex flex-col justify-center">
@@ -383,12 +391,19 @@ export default function DebtReconciliationPage() {
                 closeCreate={() => setCreateModalOpen(false)}
             />
 
-            <ViewDebtReconciliationDialog
+             <ViewDebtReconciliationDialog
                 isOpen={isViewOpen}
                 onClose={() => setIsViewOpen(false)}
                 id={viewData.id}
                 type={viewData.type}
                 year={viewData.year}
+            />
+
+            <DebtReconciliationExportPreviewDialog
+                isOpen={isExportPreviewOpen}
+                onClose={() => setExportPreviewOpen(false)}
+                debts={exportData}
+                onConfirm={handleConfirmExport}
             />
 
             <Modal isOpen={isMaintenanceModalOpen} onClose={() => setMaintenanceModalOpen(false)} className="max-w-md p-0 rounded-xl" showCloseButton={true}>

@@ -41,8 +41,9 @@ import { FinancialCard } from "@/components/ui/card/StatCards";
 import Badge from "@/components/ui/badge/Badge";
 import Pagination from "@/components/tables/Pagination";
 import * as XLSX from "xlsx";
-import { CreateCashFundDialog } from "./(components)/CreateCashFundDialog";
-import { ViewCashFundDialog } from "./(components)/ViewCashFundDialog";
+import {CashFundExportPreviewDialog,} from "./(components)/CashFundExportPreviewDialog";
+import {CreateCashFundDialog} from "./(components)/CreateCashFundDialog";
+import {ViewCashFundDialog} from "./(components)/ViewCashFundDialog";
 import { Dropdown } from "@/components/ui/dropdown/Dropdown";
 import { DropdownItem } from "@/components/ui/dropdown/DropdownItem";
 
@@ -91,6 +92,7 @@ export default function CashFundPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [viewFundDate, setViewFundDate] = useState<string | null>(null);
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [isExportPreviewOpen, setExportPreviewOpen] = useState(false);
 
   // API Hooks
   const { data: response, isLoading, refetch } = useCashFunds({
@@ -156,9 +158,13 @@ export default function CashFundPage() {
 
   const handleExport = () => {
     if (!cashFunds || cashFunds.length === 0) {
+      alert("Không có dữ liệu để xuất.");
       return;
     }
+    setExportPreviewOpen(true);
+  };
 
+  const handleConfirmExport = () => {
     const exportData = cashFunds.map((fund) => ({
       "Ngày quỹ": format(new Date(fund.fundDate), "dd/MM/yyyy"),
       "Số dư đầu": fund.openingBalance,
@@ -188,6 +194,7 @@ export default function CashFundPage() {
 
     const fileName = `quy_tien_mat_${new Date().toISOString().split("T")[0]}.xlsx`;
     XLSX.writeFile(workbook, fileName);
+    setExportPreviewOpen(false);
   };
 
   const handleResetFilters = () => {
@@ -276,7 +283,7 @@ export default function CashFundPage() {
             </Button>
           </Can>
 
-          <Can permission="create_cash_fund">
+          {/* <Can permission="create_cash_fund">
             <Button
               variant="primary"
               size="ssmm"
@@ -285,7 +292,7 @@ export default function CashFundPage() {
               <Plus className="h-5 w-5" />
               Tạo quỹ
             </Button>
-          </Can>
+          </Can> */}
         </div>
       </div>
 
@@ -661,6 +668,12 @@ export default function CashFundPage() {
         isOpen={isViewDialogOpen}
         onClose={() => setIsViewDialogOpen(false)}
         fundDate={viewFundDate}
+      />
+       <CashFundExportPreviewDialog
+        isOpen={isExportPreviewOpen}
+        onClose={() => setExportPreviewOpen(false)}
+        cashFunds={cashFunds}
+        onConfirm={handleConfirmExport}
       />
     </div>
   );

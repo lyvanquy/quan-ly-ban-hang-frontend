@@ -7,6 +7,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   startIcon?: ReactNode; 
   endIcon?: ReactNode; 
   isLoading?: boolean;
+  icon?: ReactNode; 
 }
 
 const Button: React.FC<ButtonProps> = ({
